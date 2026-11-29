@@ -6268,6 +6268,12 @@ MGV_CSS = """
 .mg-in{width:72px;padding:4px 5px;text-align:right;font-size:13px}
 .mg-grid td{padding:4px 5px}.mg-grid th{padding:6px 5px}
 .mg-src{font-size:12px;color:var(--ink-3)}
+.mg-imp{table-layout:fixed;width:auto}
+.mg-imp col.mo{width:84px}.mg-imp col.nm{width:230px}.mg-imp col.tt{width:96px}
+.mg-imp th.mo,.mg-imp td.mo{text-align:center;padding-left:4px;padding-right:4px}
+.mg-imp td.mo .mg-in{width:100%;box-sizing:border-box;margin:0 auto;display:block}
+.mg-imp th.tt,.mg-imp td.tt{text-align:right}
+.mg-imp td,.mg-imp th{vertical-align:middle}
 """
 
 
@@ -6437,7 +6443,7 @@ def view_mgv_import(q, flash="", err=""):
                    f'{e(MGV_STREAMS[s]["name"].split(" (")[0])}</a>' for s in MGV_STREAMS)
     yopts = "".join(f'<option value="{y}"{" selected" if y == year else ""}>{y}</option>'
                     for y in range(int(today()[:4]) + 1, 2021, -1))
-    head = "".join(f'<th class="r">{MONTHS[m - 1][:3]}</th>' for m in range(1, 13))
+    head = "".join(f'<th class="mo">{MONTHS[m - 1][:3]}</th>' for m in range(1, 13))
     tr, coltot = "", [0.0] * 13
     for mb in mem:
         cells, rt = "", 0.0
@@ -6445,16 +6451,16 @@ def view_mgv_import(q, flash="", err=""):
             v = vals.get((mb["id"], m))
             if v:
                 rt += v; coltot[m] += v
-            cells += (f'<td><input class="mg-in" name="v_{mb["id"]}_{m}" inputmode="decimal" '
+            cells += (f'<td class="mo"><input class="mg-in" name="v_{mb["id"]}_{m}" inputmode="decimal" '
                       f'value="{"" if not v else f"{v:g}"}"></td>')
         idc = ('<div class="note">ს/კ ' + e(mb["id_code"]) + "</div>") if mb["id_code"] else ""
         tr += (f'<tr class="mg-row" id="mgr{mb["id"]}" data-q="{e(mb["name"] + " " + (mb["id_code"] or ""))}"'
-               f'{"" if mb["active"] else " style=opacity:.55"}><td style="min-width:200px">{e(mb["name"])}'
+               f'{"" if mb["active"] else " style=opacity:.55"}><td>{e(mb["name"])}'
                f'{idc}</td>{cells}'
-               f'<td class="r mono"><b>{num(rt, 3)}</b></td></tr>')
+               f'<td class="tt mono"><b>{num(rt, 3)}</b></td></tr>')
     if not tr:
         tr = '<tr><td colspan="14" class="dim" style="padding:20px;text-align:center">დაამატეთ წევრი კომპანია ქვემოთ.</td></tr>'
-    foot = "".join(f'<td class="r mono"><b>{num(coltot[m], 3) if coltot[m] else "·"}</b></td>' for m in range(1, 13))
+    foot = "".join(f'<td class="mo mono"><b>{num(coltot[m], 3) if coltot[m] else "·"}</b></td>' for m in range(1, 13))
     body = f"""<style>{MGV_CSS}</style>{f'<div class="flash">{e(flash)}</div>' if flash else ''}{f'<div class="flash err">{e(err)}</div>' if err else ''}
 <div class="card" style="margin-bottom:14px"><div class="bd bar" style="gap:8px;flex-wrap:wrap">
 <form method="get" action="/mgv/importi" style="display:flex;gap:6px;align-items:center"><input type="hidden" name="s" value="{st}">
@@ -6466,8 +6472,9 @@ def view_mgv_import(q, flash="", err=""):
 <input id="mgSearch" type="search" autocomplete="off" placeholder="წევრის ძებნა — დასახელება ან ს/კ (მინ. 3 სიმბოლო)">
 <div id="mgSug" class="mg-sug" style="display:none"></div></div>
 <div id="mgCount" class="note" style="margin-top:4px;min-height:1em"></div></div>
-<div class="wrap"><table class="mg-grid"><thead><tr><th>წევრი კომპანია</th>{head}<th class="r">სულ</th></tr></thead>
-<tbody>{tr}</tbody><tfoot><tr><td><b>სულ</b></td>{foot}<td class="r mono"><b>{num(sum(coltot), 3)}</b></td></tr></tfoot></table></div>
+<div class="wrap"><table class="mg-grid mg-imp"><colgroup><col class="nm">{'<col class="mo">' * 12}<col class="tt"></colgroup>
+<thead><tr><th>წევრი კომპანია</th>{head}<th class="tt">სულ</th></tr></thead>
+<tbody>{tr}</tbody><tfoot><tr><td><b>სულ</b></td>{foot}<td class="tt mono"><b>{num(sum(coltot), 3)}</b></td></tr></tfoot></table></div>
 <div class="bd bar" style="gap:8px"><button class="btn" type="submit">შენახვა</button>
 <span class="note">რაოდენობა ტონებში (მძიმეც მიიღება); ცარიელი = 0. ზეთი — ტონა (არა ლიტრი).</span></div></div></form>
 <div class="card" style="margin-top:14px"><div class="hd"><h2>წევრი კომპანიის დამატება</h2></div><div class="bd">
