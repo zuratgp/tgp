@@ -6364,6 +6364,64 @@ def view_mgv(q):
                 actions=f'<a class="btn" href="/mgv/importi?y={year}">იმპორტის შეყვანა</a>')
 
 
+MGV_SEARCH_JS = r"""<style>.mg-sug{position:absolute;left:0;right:0;top:100%;z-index:20;background:#fff;border:1px solid #cfd6cc;
+border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.12);max-height:300px;overflow:auto}
+.mg-sug div{padding:7px 10px;cursor:pointer;font-size:13.5px}.mg-sug div:hover,.mg-sug div.on{background:#EEF3EA}
+.mg-sug small{color:#777;margin-left:6px}tr.mg-hit td{background:#FFF7D6 !important}</style>
+<script>(function () {
+  var inp = document.getElementById('mgSearch'), box = document.getElementById('mgSug'),
+      cnt = document.getElementById('mgCount'), rows = [].slice.call(document.querySelectorAll('tr.mg-row')), cur = -1;
+  // ბრჭყალები, „შპს"-ის მსგავსი ფორმები და ზედმეტი ჰარეები ძებნაში არ ერევა
+  function norm(t) { return (t || '').toLowerCase().replace(/[„“"'«»()\.,]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  rows.forEach(function (r) { r._q = norm(r.getAttribute('data-q')); });
+  function hide() { box.style.display = 'none'; cur = -1; }
+  function go(r) {
+    hide(); rows.forEach(function (x) { x.classList.remove('mg-hit'); });
+    r.style.display = ''; r.classList.add('mg-hit');
+    r.scrollIntoView({block: 'center', behavior: 'smooth'});
+    var f = r.querySelector('input.mg-in'); if (f) f.focus({preventScroll: true});
+  }
+  function run() {
+    var t = norm(inp.value), hits = [];
+    rows.forEach(function (r) { r.classList.remove('mg-hit'); });
+    if (t.length < 3) {
+      rows.forEach(function (r) { r.style.display = ''; });
+      cnt.textContent = t.length ? 'ჩაწერეთ მინიმუმ 3 სიმბოლო' : ''; hide(); return;
+    }
+    var words = t.split(' ');
+    rows.forEach(function (r) {
+      var ok = words.every(function (w) { return r._q.indexOf(w) >= 0; });
+      r.style.display = ok ? '' : 'none'; if (ok) hits.push(r);
+    });
+    cnt.textContent = hits.length ? 'ნაპოვნია: ' + hits.length : 'ასეთი წევრი ვერ მოიძებნა';
+    box.innerHTML = ''; cur = -1;
+    hits.slice(0, 15).forEach(function (r) {
+      var d = document.createElement('div'), nm = r.cells[0].firstChild.textContent,
+          id = r.querySelector('.note');
+      d.textContent = nm;
+      if (id) { var sm = document.createElement('small'); sm.textContent = id.textContent; d.appendChild(sm); }
+      d.onmousedown = function (ev) { ev.preventDefault(); inp.value = nm; run(); go(r); };
+      box.appendChild(d);
+    });
+    box.style.display = hits.length ? '' : 'none';
+  }
+  inp.addEventListener('input', run);
+  inp.addEventListener('blur', hide);
+  inp.addEventListener('focus', function () { if (norm(inp.value).length >= 3) run(); });
+  inp.addEventListener('keydown', function (ev) {
+    var it = box.querySelectorAll('div');
+    if (ev.key === 'Enter') { ev.preventDefault(); if (it.length) it[Math.max(cur, 0)].onmousedown(ev); return; }
+    if (ev.key === 'Escape') { inp.value = ''; run(); return; }
+    if (!it.length || box.style.display === 'none') return;
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      ev.preventDefault(); if (it[cur]) it[cur].classList.remove('on');
+      cur = (cur + (ev.key === 'ArrowDown' ? 1 : -1) + it.length) % it.length;
+      it[cur].classList.add('on'); it[cur].scrollIntoView({block: 'nearest'});
+    }
+  });
+})();</script>"""
+
+
 def view_mgv_import(q, flash="", err=""):
     c = conn()
     try:
@@ -6390,7 +6448,8 @@ def view_mgv_import(q, flash="", err=""):
             cells += (f'<td><input class="mg-in" name="v_{mb["id"]}_{m}" inputmode="decimal" '
                       f'value="{"" if not v else f"{v:g}"}"></td>')
         idc = ('<div class="note">ს/კ ' + e(mb["id_code"]) + "</div>") if mb["id_code"] else ""
-        tr += (f'<tr{"" if mb["active"] else " style=opacity:.55"}><td style="min-width:200px">{e(mb["name"])}'
+        tr += (f'<tr class="mg-row" id="mgr{mb["id"]}" data-q="{e(mb["name"] + " " + (mb["id_code"] or ""))}"'
+               f'{"" if mb["active"] else " style=opacity:.55"}><td style="min-width:200px">{e(mb["name"])}'
                f'{idc}</td>{cells}'
                f'<td class="r mono"><b>{num(rt, 3)}</b></td></tr>')
     if not tr:
@@ -6403,6 +6462,10 @@ def view_mgv_import(q, flash="", err=""):
 <span style="width:10px"></span>{sbtn}<a class="btn gh sm" style="margin-left:auto" href="/mgv?y={year}">სამიზნეები →</a></div></div>
 <form method="post" action="/mgv/importi"><input type="hidden" name="y" value="{year}"><input type="hidden" name="s" value="{st}">
 <div class="card"><div class="hd"><h2>{e(MGV_STREAMS[st]["name"])} — ბაზარზე განთავსებული (იმპორტი), {year}, ტონა</h2></div>
+<div class="bd" style="padding-bottom:0"><div style="position:relative;max-width:460px">
+<input id="mgSearch" type="search" autocomplete="off" placeholder="წევრის ძებნა — დასახელება ან ს/კ (მინ. 3 სიმბოლო)">
+<div id="mgSug" class="mg-sug" style="display:none"></div></div>
+<div id="mgCount" class="note" style="margin-top:4px;min-height:1em"></div></div>
 <div class="wrap"><table class="mg-grid"><thead><tr><th>წევრი კომპანია</th>{head}<th class="r">სულ</th></tr></thead>
 <tbody>{tr}</tbody><tfoot><tr><td><b>სულ</b></td>{foot}<td class="r mono"><b>{num(sum(coltot), 3)}</b></td></tr></tfoot></table></div>
 <div class="bd bar" style="gap:8px"><button class="btn" type="submit">შენახვა</button>
@@ -6414,6 +6477,7 @@ def view_mgv_import(q, flash="", err=""):
 <input name="id_code" placeholder="ს/კ" style="flex:1;min-width:120px">
 <button class="btn" type="submit">დამატება</button></form>
 <div class="note" style="margin-top:6px">არსებული კომპანიის რედაქტირება/დეაქტივაცია — „სამიზნეები და პარამეტრები" გვერდზე.</div></div></div>"""
+    body += MGV_SEARCH_JS
     return page("მგვ — წევრების იმპორტი", body, "mgv_imp", sub=f"{MGV_STREAMS[st]['name']} · {year}")
 
 
