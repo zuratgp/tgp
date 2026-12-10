@@ -11,6 +11,7 @@
 """
 
 import os, re, io, csv, json, base64, hashlib, hmac, sqlite3, datetime, webbrowser
+import math
 import threading, html, zipfile, sys, subprocess
 import urllib.parse, urllib.request, urllib.error
 import xml.etree.ElementTree as ET
@@ -1737,9 +1738,11 @@ h3{font-size:14px;color:var(--ink-2);font-weight:600}
 
 /* ── ჩარჩო ── */
 .shell{display:flex;min-height:100vh}
-.side{width:216px;flex:0 0 216px;background:var(--ink);color:#D8DDD7;
+.side{width:248px;flex:0 0 248px;background:var(--ink);color:#D8DDD7;
   padding:20px 0 40px;position:sticky;top:0;height:100vh;overflow-y:auto}
 .brand{padding:0 20px 20px;border-bottom:1px solid rgba(255,255,255,.1);margin-bottom:14px}
+.brand .logo{display:block;margin:2px 0 14px}
+.brand .logo img{display:block;width:150px;max-width:100%;height:auto}
 .brand b{display:block;font-size:15px;color:#fff;letter-spacing:-.01em;line-height:1.3;
   margin-bottom:3px}
 .brand span{font-size:12px;color:#8D978F}
@@ -1786,6 +1789,14 @@ h3{font-size:14px;color:var(--ink-2);font-weight:600}
 .stat .v{font-size:26px;font-weight:600;letter-spacing:-.02em}
 .stat .l{font-size:12.5px;color:var(--ink-3);margin-top:2px}
 
+.metric-link{text-decoration:none}
+.metric-link:hover,.metric-link:focus-visible{border-color:var(--focus)}
+.metric-link .l{color:var(--in);font-weight:600}
+.filter-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.filter-chips a{max-width:100%;overflow-wrap:anywhere;border:1px solid var(--rule);border-radius:12px;
+  color:var(--ink-2);padding:4px 10px;text-decoration:none;font-size:13px}
+.filter-chips a:hover{border-color:var(--focus)}
+
 /* ── ცხრილი ── */
 table{width:100%;border-collapse:collapse;font-size:13.5px}
 th{text-align:left;font-weight:600;color:var(--ink-2);font-size:12px;
@@ -1796,7 +1807,7 @@ tbody tr:hover{background:#F7F9F6}
 .r{text-align:right;white-space:nowrap}
 .mono{font-variant-numeric:tabular-nums}
 .dim{color:var(--ink-3)}
-.wrap{overflow:auto;max-height:calc(100vh - 300px)}
+.wrap{overflow:auto;max-height:max(180px,calc(100vh - 300px))}
 tfoot td{border-top:2px solid var(--rule);border-bottom:none;font-weight:600;background:#F7F8F5}
 
 /* ── ნიშნულები ── */
@@ -1832,16 +1843,61 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--focus);outline-o
 tr.hl{background:#FBF6E6}
 
 /* ── შეტყობინება ── */
-.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);opacity:0;
   pointer-events:none;background:var(--ink);color:#fff;padding:11px 18px;border-radius:6px;
-  font-size:13.5px;box-shadow:0 8px 24px rgba(0,0,0,.25);transition:opacity .2s,transform .2s;
+  font-size:13.5px;box-shadow:0 8px 24px rgba(0,0,0,.25);
   z-index:80;max-width:min(680px,calc(100vw - 32px));overflow-wrap:anywhere}
-.toast.on{opacity:1;transform:translate(-50%,0)}
+.toast.on{opacity:1}
 .toast.err{background:var(--warn)}
+
+@media screen and (prefers-reduced-motion:no-preference){
+  .nav a,.nav-section summary,.btn,.cal .day{transition:background-color .12s ease}
+  .toast,.tdel{transition:opacity .12s ease}
+}
 
 /* ── ფილტრი ── */
 .filters{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;align-items:end}
 .filters .wide{grid-column:span 2}
+
+.side .nav{display:block;padding:0 12px}
+.shortcuts{padding-bottom:12px;margin-bottom:8px;border-bottom:1px solid #414c44}
+.shortcuts a,.nav-section a{border-radius:5px}
+.shortcuts a[href$="#new"]{margin-top:5px;background:#2c694d;color:#fff;font-weight:600}
+.shortcuts a[href$="#new"]:hover{background:#357b5b}
+.nav-section{border-bottom:1px solid #354039}
+.nav-section summary{cursor:pointer;list-style:none;display:flex;align-items:center;
+  gap:8px;padding:10px 8px;color:#e1e8e3;font-size:14px;font-weight:600}
+.nav-section summary::-webkit-details-marker{display:none}
+.nav-section summary::after{content:"";flex:none;margin-left:auto;width:7px;height:7px;
+  border:solid #a3b5a9;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg)}
+.nav-section[open]>summary::after{transform:rotate(45deg)}
+.nav-section summary:hover,.nav-section summary:focus-visible{background:#303e34;border-radius:5px}
+.nav-section[open]{padding-bottom:6px}
+.side .nav-section a{padding:7px 10px 7px 16px;font-size:13px}
+.side .nav a.on{background:#294a38;color:#fff;border-left-color:#86cda0}
+.menu-toggle{display:none}
+.journal-search{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.journal-search>label{flex:1;min-width:min(220px,100%)}
+.journal-extra{margin-top:12px}
+.journal-extra summary{cursor:pointer;color:var(--ink-2);width:fit-content}
+.journal-extra .filters{margin-top:12px}
+:focus-visible{outline:3px solid #438867;outline-offset:2px}
+@media screen and (max-width:820px){
+  .side.menu-ready{flex:0 0 auto;padding:12px 14px;display:grid;grid-template-columns:1fr auto;align-items:center}
+  .menu-ready .brand{padding:0;margin:0;border:0}
+  .menu-ready .brand .logo{margin:0}
+  .menu-ready .brand .logo img{width:120px}
+  .menu-ready .brand b,.menu-ready .brand span{display:none}
+  .menu-ready .menu-toggle{display:block;font:inherit;color:#fff;background:transparent;border:1px solid #87928a;padding:8px 14px;border-radius:5px}
+  .menu-ready #site-menu{grid-column:1/-1}
+  .menu-ready .menu-toggle[aria-expanded=false]+#site-menu{display:none}
+  .menu-ready .nav{padding:12px 0 0}
+  .top .sp{flex-wrap:wrap;margin-left:0}
+}
+@media screen and (max-width:540px){
+  .journal-extra .filters{grid-template-columns:minmax(0,1fr)}
+  .journal-extra .wide{grid-column:auto}
+}
 
 /* ── დიაგრამა ── */
 .chart{display:flex;align-items:flex-end;gap:5px;height:150px}
@@ -1919,6 +1975,13 @@ tr.hl{background:#FBF6E6}
   .main{padding:18px 14px 40px} .g4,.g3,.g2,.filters{grid-template-columns:1fr 1fr}
   .hero .big{font-size:40px} .hero .col{border-left:none;padding-left:0}
 }
+@media screen and (max-width:600px){
+  .main .grid.g2,.main .grid.g3{grid-template-columns:minmax(0,1fr)}
+  .main .grid.g4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .main .grid>.card{min-width:0}
+  .card>.hd,.top .sp{flex-wrap:wrap}
+}
+
 """
 
 # ─────────────────────────────────────────────── დღის / ღამის რეჟიმი
@@ -2027,145 +2090,72 @@ LOGO_LIGHT = "data:image/svg+xml;base64,PHN2ZyB2ZXJzaW9uPSIxLjEiIGlkPSJMYXllcl8x
 LOGO_DARK = "data:image/svg+xml;base64,PHN2ZyB2ZXJzaW9uPSIxLjEiIGlkPSJMYXllcl8xIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB4PSIwcHgiIHk9IjBweCIKCSB2aWV3Qm94PSIwIDAgMTc4LjEyIDcyLjUyIiBzdHlsZT0iZW5hYmxlLWJhY2tncm91bmQ6bmV3IDAgMCAxNzguMTIgNzIuNTI7IiB4bWw6c3BhY2U9InByZXNlcnZlIj4KPHN0eWxlIHR5cGU9InRleHQvY3NzIj4KCS5zdDB7ZmlsbDojMzUzOTNDO30KCQoJCS5zdDF7Y2xpcC1wYXRoOnVybCgjU1ZHSURfMDAwMDAxNjA5MDYwNDI5Nzc0OTk4ODgwNzAwMDAwMTI2ODQ5MDcyNDQ1MDcwNjA2MjJfKTtmaWxsOnVybCgjU1ZHSURfMDAwMDAxODE3NzI2MDE4NDU1MjIzNDc5OTAwMDAwMDI0MTM0NTAzMDI3OTI2NTAxNDRfKTt9Cgkuc3Qye2ZpbGw6IzM0MzgzQzt9Cjwvc3R5bGU+CjxnPgoJPHBvbHlnb24gY2xhc3M9InN0MCIgcG9pbnRzPSIyLjcyLDguMDcgMTIuNDgsOC4wNyAxMi40OCwzMS45NCAxOS45NiwzMS45NCAxOS45Niw4LjA3IDI5LjcyLDguMDcgMjkuNzIsMC41OSAyLjcyLDAuNTkgCSIvPgoJPHBvbHlnb24gY2xhc3M9InN0MCIgcG9pbnRzPSIzMy42NSwzMS45NCA1OC4yNCwzMS45NCA1OC4yNCwyNC40NiA0MS4xMywyNC40NiA0MS4xMywxOS45MSA1My41NSwxOS45MSA1My41NSwxMi40MyA0MS4xMywxMi40MyAKCQk0MS4xMyw4LjA3IDU4LjI0LDguMDcgNTguMjQsMC41OSAzMy42NSwwLjU5IAkiLz4KCTxwYXRoIGNsYXNzPSJzdDAiIGQ9Ik03NC43Miw3LjQ4aDEuODJjMy4xOSwwLDQuNDksMS4yNCw0Ljg4LDQuNTVoNy42MUM4OC44NCwzLjA2LDgzLjMxLDAsNzYuNTQsMGgtMS44MgoJCWMtNi45LDAtMTIuNTYsMy4xMi0xMi41NiwxMi40OXY3LjU1YzAsOS4zNyw1LjY2LDEyLjQ5LDEyLjU2LDEyLjQ5aDEuODJjNi45LDAsMTIuNDktMy4xOSwxMi40OS0xMi40OVYxNC43aC0xMy40djYuODNoNS42NAoJCWMtMC41MywyLjU0LTEuODgsMy41MS00LjczLDMuNTFoLTEuODJjLTMuOSwwLTUuMDctMS44Mi01LjA3LTcuMDN2LTMuNTFDNjkuNjUsOS4zLDcwLjgyLDcuNDgsNzQuNzIsNy40OCIvPgoJPHBvbHlnb24gY2xhc3M9InN0MCIgcG9pbnRzPSI5My45NCwzMS45NCAxMTguNTMsMzEuOTQgMTE4LjUzLDI0LjQ2IDEwMS40MiwyNC40NiAxMDEuNDIsMTkuOTEgMTEzLjg1LDE5LjkxIDExMy44NSwxMi40MyAKCQkxMDEuNDIsMTIuNDMgMTAxLjQyLDguMDcgMTE4LjUzLDguMDcgMTE4LjUzLDAuNTkgOTMuOTQsMC41OSAJIi8+Cgk8cG9seWdvbiBjbGFzcz0ic3QwIiBwb2ludHM9IjE0OS40NiwwLjU4IDEyMi40NiwwLjU4IDEyMi40Niw4LjA3IDEzMi4yMiw4LjA3IDEzMi4yMiwzMS45NCAxMzkuNywzMS45NCAxMzkuNyw4LjA3IDE0OS40Niw4LjA3IAkKCQkiLz4KCTxwYXRoIGNsYXNzPSJzdDAiIGQ9Ik0xNjguMDksMzEuOTRoNy44MWwtOS45NS0zMS4zNmgtMi4xNGgtNS42N0gxNTZsLTkuOTUsMzEuMzZoNy44MWwxLjM5LTQuMzdsMTEuNDUtMC4wNEwxNjguMDksMzEuOTR6CgkJIE0xNTcuNSwyMC40NmwzLjQ3LTEwLjk0bDMuNDYsMTAuODlMMTU3LjUsMjAuNDZ6Ii8+Cgk8Zz4KCQk8ZGVmcz4KCQkJPHJlY3QgaWQ9IlNWR0lEXzFfIiB5PSI0Mi40MyIgd2lkdGg9IjE3OC4xMiIgaGVpZ2h0PSI2LjY0Ii8+CgkJPC9kZWZzPgoJCTxjbGlwUGF0aCBpZD0iU1ZHSURfMDAwMDAwOTc0NjkzMDgyNzE3NTY4OTYzMDAwMDAwMTA0NjAwMjgyNTkxNjQ4NjgwMjJfIj4KCQkJPHVzZSB4bGluazpocmVmPSIjU1ZHSURfMV8iICBzdHlsZT0ib3ZlcmZsb3c6dmlzaWJsZTsiLz4KCQk8L2NsaXBQYXRoPgoJCQoJCQk8bGluZWFyR3JhZGllbnQgaWQ9IlNWR0lEXzAwMDAwMTQ2NDc4Njc2ODAzODU1ODA1NjUwMDAwMDExMzgzMjUyNTcxMjQzNjMwMjMzXyIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiIHgxPSItMTQ4OS4xMDI1IiB5MT0iNDYxLjU3OTUiIHgyPSItMTQ4OC4xMDI1IiB5Mj0iNDYxLjU3OTUiIGdyYWRpZW50VHJhbnNmb3JtPSJtYXRyaXgoMTc4LjExNTYgMCAwIC0xNzguMTE1NiAyNjUyMzIuMzc1IDgyMjYwLjI1KSI+CgkJCTxzdG9wICBvZmZzZXQ9IjAiIHN0eWxlPSJzdG9wLWNvbG9yOiMwRTlCNEUiLz4KCQkJPHN0b3AgIG9mZnNldD0iMC4zIiBzdHlsZT0ic3RvcC1jb2xvcjojMEU5QjRFIi8+CgkJCTxzdG9wICBvZmZzZXQ9IjEiIHN0eWxlPSJzdG9wLWNvbG9yOiM0Njg0QzUiLz4KCQk8L2xpbmVhckdyYWRpZW50PgoJCQoJCQk8cmVjdCB4PSIwIiB5PSI0Mi40MyIgc3R5bGU9ImNsaXAtcGF0aDp1cmwoI1NWR0lEXzAwMDAwMDk3NDY5MzA4MjcxNzU2ODk2MzAwMDAwMDEwNDYwMDI4MjU5MTY0ODY4MDIyXyk7ZmlsbDp1cmwoI1NWR0lEXzAwMDAwMTQ2NDc4Njc2ODAzODU1ODA1NjUwMDAwMDExMzgzMjUyNTcxMjQzNjMwMjMzXyk7IiB3aWR0aD0iMTc4LjEyIiBoZWlnaHQ9IjYuNjQiLz4KCTwvZz4KCTxnPgoJCTxwYXRoIGNsYXNzPSJzdDIiIGQ9Ik0zLjQ4LDY1LjEydi0wLjE2YzAtNC4zNywzLjExLTcuNDIsNy40LTcuNDJjMy4yMywwLDYuMTIsMS40OCw2LjQ3LDUuMDhoLTMuMjcKCQkJYy0wLjI5LTEuNzEtMS40LTIuNDgtMy4xNS0yLjQ4Yy0yLjUyLDAtNC4wMSwxLjg5LTQuMDEsNC44NnYwLjE2YzAsMi44MSwxLjIsNC44Miw0LjA1LDQuODJjMi40NCwwLDMuNDQtMS40LDMuNS0zLjA3aC0zLjI3di0yLjQKCQkJaDYuNTN2MS41NWMwLDMuODgtMi40OCw2LjQ3LTYuODMsNi40N0M2LjEzLDcyLjUyLDMuNDgsNjkuNDMsMy40OCw2NS4xMnoiLz4KCQk8cGF0aCBjbGFzcz0ic3QyIiBkPSJNMjAuMSw1Ny43Nmg1LjIxYzMuNDQsMCw1LjYxLDEuNCw1LjYxLDQuNDF2MC4wOGMwLDIuMi0xLjI4LDMuMzYtMi45OSwzLjg2bDMuODQsNi4xOGgtMy41bC0zLjQ4LTUuNjFoLTEuNDIKCQkJdjUuNjFIMjAuMVY1Ny43NnogTTI1LjIyLDY0LjQ1YzEuNjUsMCwyLjQ4LTAuNjksMi40OC0yLjA5di0wLjA4YzAtMS40OS0wLjg5LTEuOTktMi40OC0xLjk5aC0xLjg1djQuMTdIMjUuMjJ6Ii8+CgkJPHBhdGggY2xhc3M9InN0MiIgZD0iTTMzLjc2LDU3Ljc2aDkuNDh2Mi41NmgtNi4ydjMuNEg0MnYyLjRoLTQuOTZ2My42Mmg2LjUzdjIuNTZoLTkuOFY1Ny43NnoiLz4KCQk8cGF0aCBjbGFzcz0ic3QyIiBkPSJNNDUuODYsNTcuNzZoOS40OHYyLjU2aC02LjJ2My40aDQuOTZ2Mi40aC00Ljk2djMuNjJoNi41M3YyLjU2aC05LjhWNTcuNzZ6Ii8+CgkJPHBhdGggY2xhc3M9InN0MiIgZD0iTTU3Ljk3LDU3Ljc2aDMuODJsNS41Myw5LjU4di05LjU4aDIuOTNWNzIuM2gtMy4yOWwtNi4wNi0xMC4zNVY3Mi4zaC0yLjkzVjU3Ljc2eiIvPgoJCTxwYXRoIGNsYXNzPSJzdDIiIGQ9Ik03Ny44OSw1Ny43Nmg1LjAyYzMuNTQsMCw1LjU1LDEuNTcsNS41NSw0LjY0djAuMDhjMCwzLjA3LTIuMTQsNC41NC01LjQ1LDQuNTRoLTEuODV2NS4yOWgtMy4yN1Y1Ny43NnoKCQkJIE04Mi44NCw2NC43MWMxLjYxLDAsMi40Ni0wLjc3LDIuNDYtMi4yMnYtMC4wOGMwLTEuNTUtMC44OS0yLjE2LTIuNDYtMi4xNmgtMS42N3Y0LjQ1SDgyLjg0eiIvPgoJCTxwYXRoIGNsYXNzPSJzdDIiIGQ9Ik05MC42Myw1Ny43NmgzLjI5djExLjk2aDUuOTJ2Mi41OGgtOS4yMVY1Ny43NnoiLz4KCQk8cGF0aCBjbGFzcz0ic3QyIiBkPSJNMTA1Ljc2LDU3Ljc2aDQuMjlsNC43MiwxNC41NGgtMy40NGwtMS0zLjIzaC01LjI3bC0xLDMuMjNoLTMuMDlMMTA1Ljc2LDU3Ljc2eiBNMTA1Ljc4LDY2LjczaDMuODQKCQkJbC0xLjkxLTYuMjlMMTA1Ljc4LDY2LjczeiIvPgoJCTxwYXRoIGNsYXNzPSJzdDIiIGQ9Ik0xMTYuNzYsNTcuNzZoMy44Mmw1LjUzLDkuNTh2LTkuNThoMi45M1Y3Mi4zaC0zLjI5bC02LjA2LTEwLjM1VjcyLjNoLTIuOTNWNTcuNzZ6Ii8+CgkJPHBhdGggY2xhc3M9InN0MiIgZD0iTTEzMi4xNyw1Ny43Nmg5LjQ4djIuNTZoLTYuMnYzLjRoNC45NnYyLjRoLTQuOTZ2My42Mmg2LjUzdjIuNTZoLTkuOFY1Ny43NnoiLz4KCQk8cGF0aCBjbGFzcz0ic3QyIiBkPSJNMTQ3LjEyLDYwLjMyaC0zLjkzdi0yLjU2aDExLjE3djIuNTZoLTMuOTNWNzIuM2gtMy4zMlY2MC4zMnoiLz4KCTwvZz4KPC9nPgo8L3N2Zz4K"
 
 
-# ─────────────────────────────────────────────── ანიმაციები
-# გვერდებს შორის გადასვლა (View Transitions; ძველ ბრაუზერში — მსუბუქი გაქრობა/გამოჩენა),
-# ბარათების თანმიმდევრული გამოჩენა, დიაგრამების „ზრდა" და რიცხვების დათვლა.
-# prefers-reduced-motion — ყველაფერი გამორთულია; ბეჭდვისას — არაფერი.
-
-ANIM_CSS = """
-.brand .logo{display:block;margin:2px 0 14px}
-.brand .logo img{display:block;width:150px;max-width:100%;height:auto;transition:transform .25s ease, opacity .25s}
-.brand .logo:hover img{transform:translateY(-1px);opacity:.92}
-@view-transition{navigation:auto}
-.side{view-transition-name:side}
-::view-transition-old(root){animation:vtOut .16s ease both}
-::view-transition-new(root){animation:vtIn .32s cubic-bezier(.2,.8,.2,1) both}
-@keyframes vtOut{to{opacity:0;transform:translateY(-4px)}}
-@keyframes vtIn{from{opacity:0;transform:translateY(8px)}}
-@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-@keyframes growY{from{transform:scaleY(0)}to{transform:scaleY(1)}}
-@keyframes growX{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-@media screen and (prefers-reduced-motion:no-preference){
-  .main>.top{animation:fadeUp .35s cubic-bezier(.2,.8,.2,1) backwards}
-  .main .an{animation:fadeUp .45s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:var(--d,0ms)}
-  .chart .b .col{transform-origin:bottom;animation:growY .8s cubic-bezier(.2,.8,.2,1) both;
-    animation-delay:var(--d,0ms)}
-  .matrix td.cel .fillbar,.mg-bar i,.bars-track>div{transform-origin:left;
-    animation:growX .9s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--d,0ms)}
-  .chart .b .col:hover{filter:brightness(1.12)}
-  .chart .b .col{transition:filter .15s}
-  .main.leaving{opacity:0;transform:translateY(-4px);transition:opacity .14s ease,transform .14s ease}
-  .nav a{transition:background .15s ease,color .15s ease,padding-left .15s ease}
-  .nav a:hover{padding-left:24px}
-  .btn{transition:background .15s,transform .1s,box-shadow .15s}
-  .btn:active{transform:translateY(1px)}
-  .mdl-bg.open .mdl{animation:fadeUp .25s cubic-bezier(.2,.8,.2,1) both}
-}
-@media print{.main .an,.chart .b .col,.fillbar,.mg-bar i{animation:none!important}}
-"""
-
-ANIM_JS = r"""
-(function () {
-  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduce) return;
-  // ბარათები — თანმიმდევრულად
-  var cards = document.querySelectorAll('.main .card, .main .hero');
-  for (var i = 0; i < cards.length; i++) {
-    cards[i].classList.add('an'); cards[i].style.setProperty('--d', Math.min(i, 10) * 45 + 'ms');
-  }
-  // დიაგრამის სვეტები — მარცხნიდან მარჯვნივ
-  document.querySelectorAll('.chart').forEach(function (ch) {
-    ch.querySelectorAll('.b .col').forEach(function (c, k) { c.style.setProperty('--d', (120 + k * 28) + 'ms'); });
-  });
-  // ზოლები ცხრილებში — სტრიქონების მიხედვით
-  document.querySelectorAll('table').forEach(function (t) {
-    t.querySelectorAll('tbody tr').forEach(function (tr, k) {
-      tr.querySelectorAll('.fillbar,.mg-bar i,.bars-track>div').forEach(function (b) {
-        b.style.setProperty('--d', (150 + Math.min(k, 20) * 25) + 'ms'); });
-    });
-  });
-  // რიცხვების დათვლა (მთავარი მაჩვენებლები)
-  function countUp(el) {
-    var n = el.firstChild;
-    if (!n || n.nodeType !== 3) return;
-    var raw = n.nodeValue, m = raw.match(/^(\s*)([−-]?)([\d\s ]*\d)([.,]\d+)?(\s*)$/);
-    if (!m) return;
-    var digits = (m[3] + (m[4] || '')).replace(/[\s ]/g, '').replace(',', '.');
-    var target = parseFloat(digits); if (!isFinite(target) || target === 0) return;
-    var dec = m[4] ? m[4].length - 1 : 0, sep = /\s| /.test(m[3]) || target >= 1000 ? ' ' : '';
-    var t0 = null, dur = 900;
-    function fmt(v) {
-      var s = v.toFixed(dec).split('.');
-      if (sep) s[0] = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, sep);
-      return m[1] + m[2] + s[0] + (dec ? (m[4][0] + s[1]) : '') + m[5];
-    }
-    function step(ts) {
-      if (!t0) t0 = ts;
-      var p = Math.min(1, (ts - t0) / dur), e = 1 - Math.pow(1 - p, 3);
-      n.nodeValue = fmt(target * e);
-      if (p < 1) requestAnimationFrame(step); else n.nodeValue = raw;
-    }
-    requestAnimationFrame(step);
-  }
-  document.querySelectorAll('.stat .v, .hero .big, .hero .v').forEach(countUp);
-  // გადასვლა — ბრაუზერი View Transitions-ს თუ არ უჭერს მხარს
-  var vt = ('onpagereveal' in window);
-  if (vt) return;
-  var main = document.querySelector('.main');
-  document.addEventListener('click', function (ev) {
-    var a = ev.target.closest('a[href]');
-    if (!a || !main || ev.defaultPrevented || ev.button !== 0 || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
-    if (a.target || a.hasAttribute('download') || a.hasAttribute('data-docx') || a.hasAttribute('data-fv')) return;
-    var href = a.getAttribute('href');
-    if (!href || href.charAt(0) === '#' || /^(javascript|mailto|tel):/i.test(href)) return;
-    var u = new URL(a.href, location.href);
-    if (u.origin !== location.origin || (u.pathname === location.pathname && u.search === location.search)) return;
-    if (/\.(docx|csv|xlsx|pdf)$/i.test(u.pathname)) return;
-    ev.preventDefault(); main.classList.add('leaving');
-    setTimeout(function () { location.href = a.href; }, 130);
-  });
-  window.addEventListener('pageshow', function (ev) { if (ev.persisted && main) main.classList.remove('leaving'); });
-})();
-"""
-
-
-NAV = [
-    ("საბურავები", None, None),
+NAV_SHORTCUTS = (
     ("დაფა", "/", "dash"),
     ("ჟურნალი", "/jurnali", "journal"),
     ("ახალი ჩანაწერი", "/jurnali#new", "new"),
-    ("ნაშთები საწყობებში", "/nashti", "stock"),
-    ("ლოჯისტიკა", None, None),
-    ("რეისების დაგეგმვა", "/reisebi", "trips"),
-    ("გადამამუშავებელი", None, None),
-    ("ჯორჯიან სინთეტიკ ოილ კომპანი", "/jorjian-sintetiki", "gsoc"),
-    ("მეორე მგვ ორგანიზაცია", None, None),
-    ("ვეისტლესი", "/weistlesi", "wl"),
-    ("სხვა ნაკადები", None, None),
-    ("ნარჩენი ზეთი", "/zetebi", "oil"),
-    ("აკუმულატორი", "/akumulatorebi", "battery"),
-    ("სახიფათო ნარჩენის ტრანსპორტირება", "/akumulatorebi/transportireba", "hzw"),
-    ("პირადი", None, "ot"),
-    ("ზეგანაკვეთური სამუშაო", "/zeganakveturi", "ot"),
-    ("მგვ სამიზნეები", None, None),
-    ("სამიზნე მაჩვენებლები", "/mgv", "mgv"),
-    ("წევრების იმპორტი", "/mgv/importi", "mgv_imp"),
-    ("ანალიზი", None, None),
-    ("შეგროვება თვეების მიხედვით", "/shegroveba", "collect"),
-    ("ანგარიშები", "/angarishebi", "rep"),
-    ("კონტრაგენტები", "/kontragentebi", "loc"),
-    ("ექსპორტი ექსელში", "/eksporti", "excel"),
-    ("მონაცემების შემოტანა", "/imforti", "import"),
-    ("აქტები", None, None),
-    ("აქტების კონტროლი", "/aqtebi", "acts"),
-    ("ელექტრონული ხელმოწერა", "/signify", "signify"),
-    ("ხელმოწერილი აქტები", "/xelmowerili", "signed"),
-    ("სისტემა", None, None),
-    ("პარამეტრები", "/parametrebi", "cfg"),
-    ("მომხმარებლები", "/momxmareblebi", "users"),
-]
+)
+
+NAV_GROUPS = {
+    "ნარჩენები და რეისები": (
+        ("ნაშთები საწყობებში", "/nashti", "stock"),
+        ("ნარჩენი ზეთი", "/zetebi", "oil"),
+        ("აკუმულატორი", "/akumulatorebi", "battery"),
+        ("რეისების დაგეგმვა", "/reisebi", "trips"),
+        ("სახიფათო ნარჩენის ტრანსპორტირება", "/akumulatorebi/transportireba", "hzw"),
+    ),
+    "კონტრაგენტები და ორგანიზაციები": (
+        ("კონტრაგენტები", "/kontragentebi", "loc"),
+        ("ჯორჯიან სინთეტიკ ოილ კომპანი", "/jorjian-sintetiki", "gsoc"),
+        ("ვეისტლესი", "/weistlesi", "wl"),
+    ),
+    "აქტები და ხელმოწერები": (
+        ("აქტების კონტროლი", "/aqtebi", "acts"),
+        ("ელექტრონული ხელმოწერა", "/signify", "signify"),
+        ("ხელმოწერილი აქტები", "/xelmowerili", "signed"),
+    ),
+    "ანგარიშები და მონაცემები": (
+        ("შეგროვება თვეების მიხედვით", "/shegroveba", "collect"),
+        ("ანგარიშები", "/angarishebi", "rep"),
+        ("სამიზნე მაჩვენებლები", "/mgv", "mgv"),
+        ("წევრების იმპორტი", "/mgv/importi", "mgv_imp"),
+        ("მონაცემების შემოტანა", "/imforti", "import"),
+        ("ექსპორტი ექსელში", "/eksporti", "excel"),
+    ),
+    "სისტემა": (
+        ("პარამეტრები", "/parametrebi", "cfg"),
+        ("მომხმარებლები", "/momxmareblebi", "users"),
+        ("ზეგანაკვეთური სამუშაო", "/zeganakveturi", "ot"),
+    ),
+}
+
+
+def sidebar_nav(active):
+    def link(item):
+        label, href, key = item
+        current = ' class="on" aria-current="page"' if key == active else ""
+        return f'<a href="{href}"{current}>{e(label)}</a>'
+
+    parts = ['<div class="shortcuts">', *(link(item) for item in NAV_SHORTCUTS), '</div>']
+    for title, items in NAV_GROUPS.items():
+        visible = [item for item in items if item[2] != "ot" or ot_allowed()]
+        expanded = " open" if any(key == active for _, _, key in visible) else ""
+        parts.append(f'<details class="nav-section"{expanded}><summary>{e(title)}</summary>')
+        parts.extend(link(item) for item in visible)
+        parts.append('</details>')
+    return "".join(parts)
+
 
 DOCX_JS = r"""
+(function () {
+  var toggle = document.querySelector('.menu-toggle');
+  if (!toggle) return;
+  toggle.parentElement.classList.add('menu-ready');
+  toggle.addEventListener('click', function () {
+    toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
+  });
+})();
+
 // ხელმოწერილი აქტის ნახვა ჩამოტვირთვის გარეშე — ფანჯარა iframe-ით
 (function () {
   var bg = null, fr, ttl, dl, nw;
@@ -2282,32 +2272,24 @@ def page(title, body, active="", sub="", actions=""):
                f'<form method="post" action="/gasvla"><button type="submit">გასვლა</button></form>')
     else:
         who = ""
-    nav = []
-    for label, href, key in NAV:
-        if key == "ot" and not ot_allowed():
-            continue              # ზეგანაკვეთური — მხოლოდ ზურაბ დელიბაშვილისთვის
-        if href is None:
-            nav.append(f'<div class="grp">{e(label)}</div>')
-        else:
-            on = " on" if key == active else ""
-            nav.append(f'<a class="{on.strip()}" href="{href}">{e(label)}</a>')
     return f"""<!doctype html><html lang="ka"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{e(title)} · {e(org_short())}</title>{THEME_HEAD}{kg_js()}
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;600&display=swap" rel="stylesheet">
-<style>{CSS}{DARK_CSS}{ANIM_CSS}</style></head><body><div class="shell">
+<style>{CSS}{DARK_CSS}</style></head><body><div class="shell">
 <aside class="side"><div class="brand"><a href="/" class="logo" aria-label="მთავარი"><img src="{LOGO_LIGHT}" alt="Tegeta Green Planet"></a><b>{e(ORG)}</b>
 <span>ნარჩენი საბურავის აღრიცხვის ბაზა</span></div>
-<nav class="nav">{''.join(nav)}</nav>
+<button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-menu">მენიუ</button>
+<div id="site-menu"><nav class="nav" aria-label="მთავარი მენიუ">{sidebar_nav(active)}</nav>
 <div class="who">{who}</div>
-<button class="themebtn" id="themeBtn" type="button" onclick="toggleTheme()" title="დღის / ღამის რეჟიმი">☾ ღამის რეჟიმი</button></aside>
+<button class="themebtn" id="themeBtn" type="button" onclick="toggleTheme()" title="დღის / ღამის რეჟიმი">☾ ღამის რეჟიმი</button></div></aside>
 <main class="main">
 <div class="top"><h1>{e(title)}</h1>{f'<span class="sub">{sub}</span>' if sub else ''}
 <span class="sp">{actions}</span></div>
 {body}</main></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script>{DOCX_JS}{THEME_JS}{ANIM_JS}</script></body></html>"""
+<script>{DOCX_JS}{THEME_JS}</script></body></html>"""
 
 # ─────────────────────────────────────────────── დაფა
 
@@ -2431,14 +2413,14 @@ def view_dashboard(q):
 </div>
 
 <div class="grid g4" style="margin-bottom:14px">
-  <div class="card"><div class="bd stat"><div class="v">{pcs(len(rows))}</div>
-    <div class="l">ჩანაწერი ბაზაში</div></div></div>
+  <a class="card metric-link" href="/jurnali"><div class="bd stat"><div class="v">{pcs(len(rows))}</div>
+    <div class="l">ჩანაწერი ჟურნალში →</div></div></a>
   <div class="card"><div class="bd stat"><div class="v">{pcs(tot_light)}</div>
     <div class="l">მსუბუქი საბურავი, ცალი</div></div></div>
   <div class="card"><div class="bd stat"><div class="v">{pcs(tot_truck)}</div>
     <div class="l">სატვირთო საბურავი, ცალი</div></div></div>
-  <div class="card"><div class="bd stat"><div class="v" style="color:{'var(--warn)' if pend else 'inherit'}">{pcs(pend)}</div>
-    <div class="l">აქტი ხელმოსაწერია</div></div></div>
+  <a class="card metric-link" href="/jurnali?act={urllib.parse.quote('ხელმოსაწერია')}"><div class="bd stat"><div class="v" style="color:{'var(--warn)' if pend else 'inherit'}">{pcs(pend)}</div>
+    <div class="l">ხელმოსაწერი აქტები →</div></div></a>
 </div>
 
 <div class="grid g2" style="margin-bottom:14px">
@@ -2584,7 +2566,15 @@ def view_journal(q, flash=""):
             o.append(f'<option value="{e(i)}"{" selected" if i == sel else ""}>{e(i)}</option>')
         return "".join(o)
 
-    qs = {k: v for k, v in q.items() if k != "p" and v}
+    filter_labels = {"s": "ძებნა", "from": "თარიღიდან", "to": "თარიღამდე",
+                     "debit": "ვისგან", "credit": "ვის", "loc": "ობიექტი", "act": "აქტი"}
+    qs = {k: q[k] for k in filter_labels if q.get(k)}
+    chips = []
+    for key, value in qs.items():
+        remaining = urllib.parse.urlencode({k: v for k, v in qs.items() if k != key})
+        href = "/jurnali" + ("?" + remaining if remaining else "")
+        label = e(f"{filter_labels[key]}: {value}")
+        chips.append(f'<a href="{e(href)}" aria-label="ფილტრის მოხსნა — {label}">{label} ×</a>')
     def link(n_):
         d = dict(qs); d["p"] = n_
         return "/jurnali?" + urllib.parse.urlencode(d)
@@ -2601,18 +2591,28 @@ def view_journal(q, flash=""):
     if q.get("from"): xl["from"] = q["from"]
     if q.get("to"):   xl["to"] = q["to"]
 
+    filter_count = sum(bool(q.get(k)) for k in ("from", "to", "debit", "credit", "act", "loc"))
+    reset_link = ('<a class="btn gh" href="/jurnali">გასუფთავება</a>'
+                  if filter_count or q.get("s") else "")
+    location_filter = ""
+    if q.get("loc"):
+        location_filter = (f'<div class="wide"><label for="jf-loc">ობიექტი (ორივე მხარე)</label>'
+                           f'<select id="jf-loc" name="loc">{opts(q["loc"], sorted(set(names) | {q["loc"]}))}</select></div>')
     body = f"""{f'<div class="flash">{flash}</div>' if flash else ''}
 <div class="card" style="margin-bottom:14px"><div class="bd">
-<form method="get" action="/jurnali"><div class="filters">
-  <div><label>თარიღიდან</label><input type="date" name="from" value="{e(q.get('from',''))}"></div>
-  <div><label>თარიღამდე</label><input type="date" name="to" value="{e(q.get('to',''))}"></div>
-  <div class="wide"><label>ვისგან (დებეტი)</label><select name="debit">{opts(q.get('debit',''), names)}</select></div>
-  <div class="wide"><label>ვის (კრედიტი)</label><select name="credit">{opts(q.get('credit',''), names)}</select></div>
-  <div><label>აქტი</label><select name="act">{opts(q.get('act',''), ['არის','ხელმოსაწერია','შიდა','—'])}</select></div>
-  <div class="wide"><label>ძებნა ტექსტში</label><input name="s" value="{e(q.get('s',''))}" placeholder="დასახელება, აქტის №, შენიშვნა"></div>
-  <div><label>&nbsp;</label><button class="btn" type="submit">გაფილტვრა</button></div>
-  <div><label>&nbsp;</label><a class="btn gh" href="/jurnali">გასუფთავება</a></div>
-</div></form></div></div>
+<form method="get" action="/jurnali">
+<div class="journal-search"><label>ძებნა ჟურნალში<input type="search" name="s" value="{e(q.get('s',''))}" placeholder="კონტრაგენტი, აქტის № ან შენიშვნა"></label>
+<button class="btn" type="submit">ძებნა</button>
+{reset_link}</div>
+<details class="journal-extra"{' open' if filter_count else ''}><summary>დამატებითი ფილტრები{f' ({filter_count})' if filter_count else ''}</summary><div class="filters">
+  <div><label for="jf-from">თარიღიდან</label><input type="date" id="jf-from" name="from" value="{e(q.get('from',''))}"></div>
+  <div><label for="jf-to">თარიღამდე</label><input type="date" id="jf-to" name="to" value="{e(q.get('to',''))}"></div>
+  <div class="wide"><label for="jf-debit">ვისგან (დებეტი)</label><select id="jf-debit" name="debit">{opts(q.get('debit',''), names)}</select></div>
+  <div class="wide"><label for="jf-credit">ვის (კრედიტი)</label><select id="jf-credit" name="credit">{opts(q.get('credit',''), names)}</select></div>
+  <div><label for="jf-act">აქტი</label><select id="jf-act" name="act">{opts(q.get('act',''), ['არის','ხელმოსაწერია','შიდა','—'])}</select></div>
+  {location_filter}
+</div></details></form>
+{('<div class="filter-chips">' + ''.join(chips) + '</div>') if chips else ''}</div></div>
 
 <div class="grid g4" style="margin-bottom:14px">
   <div class="card"><div class="bd stat"><div class="v" style="color:var(--in)">{num(s_in)}</div>
@@ -2789,12 +2789,22 @@ kind();
     return page(title, body, "new" if not eid else "journal")
 
 
+def valid_entry_date(value):
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        return False
+    try:
+        datetime.date.fromisoformat(value)
+        return True
+    except ValueError:
+        return False
+
+
 def save_entry(form, eid=None):
     c = conn(); conf = cfg(c)
     d = {k: (form.get(k, [""])[0] or "").strip() for k in
          ("edate", "debit", "credit", "light", "truck", "tons", "act", "act_no",
           "note", "oil", "battery")}
-    if not re.match(r"^\d{4}-\d{2}-\d{2}$", d["edate"]):
+    if not valid_entry_date(d["edate"]):
         c.close(); return None, "თარიღი არასწორია."
     if not d["debit"] or not d["credit"]:
         c.close(); return None, "დებეტიც და კრედიტიც სავალდებულოა."
@@ -2802,13 +2812,20 @@ def save_entry(form, eid=None):
         light = int(d["light"] or 0); truck = int(d["truck"] or 0)
     except ValueError:
         c.close(); return None, "რაოდენობა მხოლოდ მთელი რიცხვია."
+    if max(light, truck) > 2**63 - 1:
+        c.close(); return None, "საბურავების რაოდენობა ზედმეტად დიდია."
     try:
-        tons = round(float(d["tons"]), 5) if d["tons"] else calc_tons(light, truck, conf, d.get("edate"))
+        tons = round(float(d["tons"].replace(",", ".")), 5) if d["tons"] else calc_tons(light, truck, conf, d.get("edate"))
     except ValueError:
         c.close(); return None, "წონა არასწორია."
+    if not math.isfinite(tons):
+        c.close(); return None, "მიუთითეთ სასრული წონა."
     if light < 0 or truck < 0 or tons < 0:
         c.close(); return None, "უარყოფითი მნიშვნელობა დაუშვებელია."
 
+    c.execute("BEGIN IMMEDIATE")
+    if eid and not c.execute("SELECT 1 FROM entries WHERE id=?", (eid,)).fetchone():
+        c.close(); return None, "ჩანაწერი აღარ არსებობს."
     no = d["act_no"]
     if no and act_no_taken(c, no, eid):
         c.close(); return None, f"აქტის № {no} სხვა ჩანაწერზეა უკვე მინიჭებული."
@@ -2819,7 +2836,7 @@ def save_entry(form, eid=None):
     if no2 and (no2 == no or act_no_taken(c, no2, eid, "entries", "act_no2")):
         c.close(); return None, f"აქტის № {no2} (აქტი 2) უკვე გამოყენებულია."
     if not no and conf.get("act_no_auto") == "1":
-        no = next_act_no(c, conf, d["edate"])
+        no = next_act_no(c, conf, d["edate"], taken=[no2])
     d["act_no"] = no
 
     for n in (d["debit"], d["credit"]):
@@ -3937,7 +3954,7 @@ def view_collection(q):
 
     title = {"tyre": "საბურავები", "oil": "ნარჩენი ზეთი",
              "battery": "აკუმულატორი"}[n]
-    ex = f"/shegroveba.csv?n={n}" + (f"&u={q.get('u','kg')}" if n == "tyre" else "")
+    ex = f"/shegroveba.csv?n={n}" + (f"&u={u}" if n == "tyre" else "")
     xl = ({"k": "tyre", "only": "collect", "row": 2, "col": 1, "val": 13} if n == "tyre"
           else {"k": n, "only": "in", "row": 2, "col": 1, "val": 8})
     return page("შეგროვება თვეების მიხედვით", body, "collect",
@@ -4247,18 +4264,20 @@ def save_stream_entry(stream, form, sid=None):
          for k in ("edate", "party", "dir", "qty", "price", "amount", "note",
                    "act", "act_no")}
     if d["act"] not in ACT_STATES: d["act"] = ""
-    if not re.match(r"^\d{4}-\d{2}-\d{2}$", d["edate"]):
+    if not valid_entry_date(d["edate"]):
         return None, "თარიღი არასწორია."
     if not d["party"]:
         return None, "კონტრაგენტი სავალდებულოა."
     if d["dir"] not in ("in", "out"):
         return None, "ოპერაციის ტიპი არასწორია."
     try:
-        qty = round(float(d["qty"] or 0), 3)
-        price = round(float(d["price"] or 0), 6)
-        amount = round(float(d["amount"]), 2) if d["amount"] else round(qty * price, 2)
+        qty = round(float(d["qty"].replace(",", ".") or 0), 3)
+        price = round(float(d["price"].replace(",", ".") or 0), 6)
+        amount = round(float(d["amount"].replace(",", ".")), 2) if d["amount"] else round(qty * price, 2)
     except ValueError:
         return None, "რაოდენობა, ფასი და თანხა რიცხვები უნდა იყოს."
+    if not all(math.isfinite(v) for v in (qty, price, amount)):
+        return None, "მიუთითეთ სასრული რაოდენობა, ფასი და თანხა."
     if qty <= 0:
         return None, "რაოდენობა ნულზე მეტი უნდა იყოს."
     if price < 0 or amount < 0:
@@ -4267,6 +4286,11 @@ def save_stream_entry(stream, form, sid=None):
     inc = d["dir"] == "in"
     c = conn(); conf = cfg(c)
     no = d["act_no"]
+    editing = bool(sid)
+    c.execute("BEGIN IMMEDIATE")
+    if editing and not c.execute("SELECT 1 FROM stream_entries WHERE id=? AND stream=?",
+                                 (sid, stream)).fetchone():
+        c.close(); return None, "ჩანაწერი აღარ არსებობს."
     if no and act_no_taken(c, no, sid, "stream_entries"):
         c.close(); return None, f"აქტის № {no} სხვა ჩანაწერზეა უკვე მინიჭებული."
     if not no and conf.get("act_no_auto") == "1":
@@ -4287,7 +4311,7 @@ def save_stream_entry(stream, form, sid=None):
             (edate,party,qty_in,price_in,amount_in,qty_out,price_out,amount_out,
              act,act_no,note,stream) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""", vals + (stream,))
         sid = cur.lastrowid
-    log(c, "add" if not form.get("_edit") else "edit", 0,
+    log(c, "edit" if editing else "add", 0,
         f'{STREAMS[stream]["name"]}: {d["edate"]} {d["party"]} {"+" if inc else "−"}{qty}')
     c.commit(); c.close()
     return sid, None
@@ -6274,6 +6298,14 @@ MGV_CSS = """
 .mg-imp td.mo .mg-in{width:100%;box-sizing:border-box;margin:0 auto;display:block}
 .mg-imp th.tt,.mg-imp td.tt{text-align:right}
 .mg-imp td,.mg-imp th{vertical-align:middle}
+@media screen{
+  .mg-imp tr>:first-child:not([colspan]){position:sticky;left:0;background:var(--card);z-index:1;
+    box-shadow:1px 0 var(--rule);overflow-wrap:anywhere}
+  .mg-imp thead tr>th:first-child{z-index:3}
+  .mg-imp thead th{z-index:2}
+  .mg-imp .mg-row:focus-within td{box-shadow:inset 0 -2px var(--focus)}
+}
+@media(max-width:600px){.mg-imp col.nm{width:135px}.mg-imp tr>:first-child{max-width:135px}}
 """
 
 
@@ -6297,7 +6329,9 @@ def view_mgv(q):
         "WHERE i.year=? GROUP BY m.name, i.stream", (year,)))
     c.close()
     cur_m = int(today()[5:7]) if year == int(today()[:4]) else 12
-    ybtn = "".join(f'<a class="btn {"" if y == year else "gh"} sm" href="/mgv?y={y}">{y}</a>' for y in years)
+    rank = q.get("rank") if q.get("rank") in MGV_STREAMS else ""
+    rank_query = f"&amp;rank={rank}" if rank else ""
+    ybtn = "".join(f'<a class="btn {"" if y == year else "gh"} sm" href="/mgv?y={y}{rank_query}">{y}</a>' for y in years)
     cards = ""
     for st, meta in MGV_STREAMS.items():
         d = R[st]
@@ -6349,14 +6383,30 @@ def view_mgv(q):
     by_m = {}
     for r in members:
         by_m.setdefault(r["name"], {})[r["stream"]] = r["t"] or 0.0
-    mtr = "".join(f'<tr><td>{e(n)}</td>' + "".join(f'<td class="r mono">{num(v.get(s, 0), 3) if v.get(s) else "·"}</td>'
-                                                  for s in MGV_STREAMS) + "</tr>" for n, v in sorted(by_m.items()))
-    mtbl = (f'<div class="card"><div class="hd"><h2>წევრების იმპორტი, {year} (ტ)</h2>'
-            f'<a class="btn gh sm" style="margin-left:auto" href="/mgv/importi?y={year}">შეყვანა / რედაქტირება</a></div>'
-            f'<div class="wrap"><table><thead><tr><th>კომპანია</th>'
-            + "".join(f'<th class="r">{e(MGV_STREAMS[s]["name"].split(" (")[0])}</th>' for s in MGV_STREAMS)
-            + f'</tr></thead><tbody>{mtr or "<tr><td colspan=4 class=dim style=padding:20px;text-align:center>ამ წელს იმპორტი ჯერ არ არის შეყვანილი.</td></tr>"}'
-            f'</tbody></table></div></div>')
+    options = [("", "ყველა")] + [(s, meta["name"].split(" (")[0]) for s, meta in MGV_STREAMS.items()]
+    filters = []
+    for key, label in options:
+        selected = key == rank
+        current = ' aria-current="true"' if selected else ""
+        query = f"&amp;rank={key}" if key else ""
+        filters.append(f'<a class="btn sm{"" if selected else " gh"}"{current} '
+                       f'href="/mgv?y={year}{query}#member-imports">{e(label)}</a>')
+    streams = [rank] if rank else list(MGV_STREAMS)
+    ordered = (sorted(((n, v) for n, v in by_m.items() if v.get(rank, 0) > 0),
+                      key=lambda item: (-item[1][rank], item[0])) if rank else sorted(by_m.items()))
+    mtr = "".join(f'<tr><td>{e(n)}</td>' + "".join(
+        f'<td class="r mono">{num(v[s], 3) if v.get(s) else "·"}</td>' for s in streams)
+        + "</tr>" for n, v in ordered)
+    if not mtr:
+        msg = ("ამ წელს ამ მიმართულებით დადებითი იმპორტი არ დაფიქსირებულა." if rank
+               else "ამ წელს იმპორტი ჯერ არ არის შეყვანილი.")
+        mtr = f'<tr><td colspan="{1 + len(streams)}" class="dim" style="padding:20px;text-align:center">{msg}</td></tr>'
+    mtbl = (f'<div id="member-imports" class="card"><div class="hd"><h2>წევრების იმპორტი, {year} (ტ)</h2>'
+            f'<a class="btn gh sm" style="margin-left:auto" href="/mgv/importi?y={year}{f"&amp;s={rank}" if rank else ""}">შეყვანა / რედაქტირება</a></div>'
+            f'<div class="bd bar" role="group" aria-label="მიმართულება">{"".join(filters)}</div>'
+            '<div class="wrap"><table><thead><tr><th>კომპანია</th>'
+            + "".join(f'<th class="r"{" aria-sort=descending" if rank else ""}>{e(MGV_STREAMS[s]["name"].split(" (")[0])}{" ↓" if rank else ""}</th>' for s in streams)
+            + f'</tr></thead><tbody>{mtr}</tbody></table></div></div>')
     body = f"""<style>{MGV_CSS}</style>
 <div class="card" style="margin-bottom:14px"><div class="bd bar" style="gap:8px;flex-wrap:wrap">
 <span class="dim" style="font-size:13px">წელი:</span>{ybtn}
@@ -6384,7 +6434,7 @@ border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.12);max-height:300px;overflo
   function go(r) {
     hide(); rows.forEach(function (x) { x.classList.remove('mg-hit'); });
     r.style.display = ''; r.classList.add('mg-hit');
-    r.scrollIntoView({block: 'center', behavior: 'smooth'});
+    r.scrollIntoView({block: 'nearest'});
     var f = r.querySelector('input.mg-in'); if (f) f.focus({preventScroll: true});
   }
   function run() {
@@ -6428,6 +6478,89 @@ border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.12);max-height:300px;overflo
 })();</script>"""
 
 
+def mgv_import_xlsx(year):
+    """არჩეული წლის შენახული იმპორტი — თითო მიმართულება ცალკე ფურცელზე."""
+    c = conn()
+    try:
+        records = c.execute("""
+            SELECT m.id, m.name, m.id_code, i.stream, i.month, i.tons
+            FROM mgv_members m LEFT JOIN mgv_imports i
+              ON i.member_id=m.id AND i.year=?
+            ORDER BY m.active DESC, m.name, m.id
+        """, (year,)).fetchall()
+    finally:
+        c.close()
+    members, amounts = {}, {}
+    for r in records:
+        members[r["id"]] = (r["name"], r["id_code"])
+        amounts[r["stream"], r["id"], r["month"]] = r["tons"]
+
+    def total_cell(ref, span, value):
+        return f'<c r="{ref}" s="2"><f>SUM({span})</f><v>{value}</v></c>'
+
+    main_ns = NS[1:-1]
+    package = "http://schemas.openxmlformats.org/package/2006"
+    rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    mime = "application/vnd.openxmlformats-officedocument.spreadsheetml"
+    sheets, links, overrides = [], [], []
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for idx, (stream, info) in enumerate(MGV_STREAMS.items(), 1):
+            name = info["name"].split(" (")[0]
+            path = f"worksheets/sheet{idx}.xml"
+            sheets.append(f'<sheet name="{_esc(name)}" sheetId="{idx}" r:id="rId{idx}"/>')
+            links.append(f'<Relationship Id="rId{idx}" Type="{rel}/worksheet" Target="{path}"/>')
+            overrides.append(f'<Override PartName="/xl/{path}" ContentType="{mime}.worksheet+xml"/>')
+            title = f"{name} — წევრების იმპორტი, {year} (ტონა)"
+            headers = ["წევრი კომპანია", "ს/კ", *MONTHS, "სულ (ტ)"]
+            rows = ['<row r="1" ht="25" customHeight="1">' + _cell("A1", title, 1) + '</row>',
+                    '<row r="2">' + ''.join(_cell(f"{_col(i)}2", h, 1)
+                                            for i, h in enumerate(headers)) + '</row>']
+            totals = [0.0] * 12
+            for n, (mid, (company, code)) in enumerate(members.items(), 3):
+                cells = [_cell(f"A{n}", company), _cell(f"B{n}", code)]
+                annual = 0.0
+                for m in range(1, 13):
+                    v = amounts.get((stream, mid, m))
+                    cells.append(_cell(f"{_col(m + 1)}{n}", v, 2))
+                    if v is not None:
+                        totals[m - 1] += v
+                        annual += v
+                cells.append(total_cell(f"O{n}", f"C{n}:N{n}", annual))
+                rows.append(f'<row r="{n}">' + ''.join(cells) + '</row>')
+            end = len(members) + 2
+            foot = end + 1
+            cells = [_cell(f"A{foot}", "სულ", 1)]
+            for i, value in enumerate(totals, 2):
+                col = _col(i)
+                ref = f"{col}{foot}"
+                cells.append(total_cell(ref, f"{col}3:{col}{end}", value) if members
+                             else _cell(ref, 0, 2))
+            cells.append(total_cell(f"O{foot}", f"C{foot}:N{foot}", sum(totals)))
+            rows.append(f'<row r="{foot}">' + ''.join(cells) + '</row>')
+            z.writestr("xl/" + path, f'<worksheet xmlns="{main_ns}">'
+                       '<sheetViews><sheetView workbookViewId="0"><pane xSplit="2" ySplit="2" '
+                       'topLeftCell="C3" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>'
+                       '<cols><col min="1" max="1" width="44" customWidth="1"/>'
+                       '<col min="2" max="15" width="16" customWidth="1"/></cols>'
+                       f'<sheetData>{"".join(rows)}</sheetData><autoFilter ref="A2:O{end}"/>'
+                       '<mergeCells count="1"><mergeCell ref="A1:O1"/></mergeCells></worksheet>')
+        z.writestr("xl/workbook.xml", f'<workbook xmlns="{main_ns}" xmlns:r="{rel}">'
+                   f'<sheets>{"".join(sheets)}</sheets></workbook>')
+        z.writestr("xl/styles.xml", STYLES)
+        z.writestr("xl/_rels/workbook.xml.rels", f'<Relationships xmlns="{package}/relationships">'
+                   f'{"".join(links)}<Relationship Id="styles" Type="{rel}/styles" Target="styles.xml"/>'
+                   '</Relationships>')
+        z.writestr("_rels/.rels", f'<Relationships xmlns="{package}/relationships">'
+                   f'<Relationship Id="book" Type="{rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>')
+        z.writestr("[Content_Types].xml", f'<Types xmlns="{package}/content-types">'
+                   '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                   f'<Override PartName="/xl/workbook.xml" ContentType="{mime}.sheet.main+xml"/>'
+                   f'<Override PartName="/xl/styles.xml" ContentType="{mime}.styles+xml"/>'
+                   f'{"".join(overrides)}</Types>')
+    return buf.getvalue()
+
+
 def view_mgv_import(q, flash="", err=""):
     c = conn()
     try:
@@ -6451,7 +6584,7 @@ def view_mgv_import(q, flash="", err=""):
             v = vals.get((mb["id"], m))
             if v:
                 rt += v; coltot[m] += v
-            cells += (f'<td class="mo"><input class="mg-in" name="v_{mb["id"]}_{m}" inputmode="decimal" '
+            cells += (f'<td class="mo"><input class="mg-in" name="v_{mb["id"]}_{m}" aria-label="{e(mb["name"])} — {MONTHS[m - 1]}, ტონა" inputmode="decimal" '
                       f'value="{"" if not v else f"{v:g}"}"></td>')
         idc = ('<div class="note">ს/კ ' + e(mb["id_code"]) + "</div>") if mb["id_code"] else ""
         tr += (f'<tr class="mg-row" id="mgr{mb["id"]}" data-q="{e(mb["name"] + " " + (mb["id_code"] or ""))}"'
@@ -6469,7 +6602,7 @@ def view_mgv_import(q, flash="", err=""):
 <form method="post" action="/mgv/importi"><input type="hidden" name="y" value="{year}"><input type="hidden" name="s" value="{st}">
 <div class="card"><div class="hd"><h2>{e(MGV_STREAMS[st]["name"])} — ბაზარზე განთავსებული (იმპორტი), {year}, ტონა</h2></div>
 <div class="bd" style="padding-bottom:0"><div style="position:relative;max-width:460px">
-<input id="mgSearch" type="search" autocomplete="off" placeholder="წევრის ძებნა — დასახელება ან ს/კ (მინ. 3 სიმბოლო)">
+<label for="mgSearch">წევრის ძებნა</label><input id="mgSearch" type="search" autocomplete="off" placeholder="დასახელება ან ს/კ (მინ. 3 სიმბოლო)">
 <div id="mgSug" class="mg-sug" style="display:none"></div></div>
 <div id="mgCount" class="note" style="margin-top:4px;min-height:1em"></div></div>
 <div class="wrap"><table class="mg-grid mg-imp"><colgroup><col class="nm">{'<col class="mo">' * 12}<col class="tt"></colgroup>
@@ -6485,7 +6618,8 @@ def view_mgv_import(q, flash="", err=""):
 <button class="btn" type="submit">დამატება</button></form>
 <div class="note" style="margin-top:6px">არსებული კომპანიის რედაქტირება/დეაქტივაცია — „სამიზნეები და პარამეტრები" გვერდზე.</div></div></div>"""
     body += MGV_SEARCH_JS
-    return page("მგვ — წევრების იმპორტი", body, "mgv_imp", sub=f"{MGV_STREAMS[st]['name']} · {year}")
+    return page("მგვ — წევრების იმპორტი", body, "mgv_imp", sub=f"{MGV_STREAMS[st]['name']} · {year}",
+                actions=f'<a class="btn gh" href="/mgv/importi.xlsx?y={year}">Excel — ყველა მიმართულება</a>')
 
 
 def mgv_save_import(f):
@@ -6642,12 +6776,24 @@ def mgv_add_member(f):
     g = lambda k: (f.get(k, [""])[0] or "").strip()
     if not g("name"):
         return "დასახელება სავალდებულოა."
+    code = "".join(g("id_code").split())
     c = conn()
     try:
-        c.execute("INSERT INTO mgv_members(name,id_code) VALUES(?,?)", (g("name"), g("id_code")))
+        c.execute("BEGIN IMMEDIATE")
+        if code:
+            c.create_function("member_code", 1, lambda value: "".join((value or "").split()))
+            existing = c.execute(
+                "SELECT name FROM mgv_members WHERE member_code(id_code)=? "
+                "ORDER BY active DESC, id LIMIT 1", (code,)
+            ).fetchone()
+            if existing:
+                return f'საიდენტიფიკაციო კოდი {code} უკვე რეგისტრირებულია კომპანიაზე „{existing["name"]}“.'
+        c.execute("INSERT INTO mgv_members(name,id_code) VALUES(?,?)", (g("name"), code))
+        c.commit()
     except sqlite3.IntegrityError:
-        c.close(); return "ასეთი წევრი უკვე არსებობს."
-    c.commit(); c.close()
+        return "ასეთი წევრი უკვე არსებობს."
+    finally:
+        c.close()
     return None
 
 
@@ -7268,7 +7414,7 @@ def view_gsoc(q):
         f'<th class="r mh{" cur" if m == sel else ""}"><a href="{GSOC_SLUG}?m={m}#tve">{MONTHS[i][:3]}.</a></th>'
         for i, m in enumerate(yms))
     ytabs = "".join(f'<a class="btn {"" if yy == y else "gh"} sm" href="{GSOC_SLUG}?y={yy}">{yy}</a>' for yy in years)
-    ytable = f"""<div class="card an" style="margin-bottom:14px"><div class="hd"><h2>{y} წელი — თვეების მიხედვით</h2>
+    ytable = f"""<div class="card" style="margin-bottom:14px"><div class="hd"><h2>{y} წელი — თვეების მიხედვით</h2>
 <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">{ytabs}
 <a class="btn gh sm" href="{GSOC_SLUG}.csv?y={y}">CSV</a></div></div>
 <div class="wrap"><table class="gs-y"><thead><tr><th></th>{head}<th class="r">ჯამი</th></tr></thead><tbody>
@@ -7287,13 +7433,13 @@ def view_gsoc(q):
 <span>ავანსი აღირიცხება {e(month_name(conf.get("gsoc_adv_from") or "2025-04"))}-დან</span></div></div>"""
 
     stats = f"""<div class="grid g4" style="margin-bottom:14px">
-<div class="card an"><div class="bd stat"><div class="v{' neg' if (last_adv or 0) < 0 else ''}" style="{'color:#B03A2E' if (last_adv or 0) < 0 else 'color:var(--in)'}">{num(last_adv or 0)} <span style="font-size:13px;color:var(--ink-3)">₾</span></div>
+<div class="card"><div class="bd stat"><div class="v{' neg' if (last_adv or 0) < 0 else ''}" style="{'color:#B03A2E' if (last_adv or 0) < 0 else 'color:var(--in)'}">{num(last_adv or 0)} <span style="font-size:13px;color:var(--ink-3)">₾</span></div>
   <div class="l">ავანსის ნაშთი ({'დავალიანება' if (last_adv or 0) < 0 else 'წინასწარ გადახდილი'})</div></div></div>
-<div class="card an"><div class="bd stat"><div class="v">{num(tot("sent"))} <span style="font-size:13px;color:var(--ink-3)">ტ</span></div>
+<div class="card"><div class="bd stat"><div class="v">{num(tot("sent"))} <span style="font-size:13px;color:var(--ink-3)">ტ</span></div>
   <div class="l">{y} — გადაცემული · მიღებული {num(tot("recv"))} ტ</div></div></div>
-<div class="card an"><div class="bd stat"><div class="v">{num(tot("due"))} <span style="font-size:13px;color:var(--ink-3)">₾</span></div>
+<div class="card"><div class="bd stat"><div class="v">{num(tot("due"))} <span style="font-size:13px;color:var(--ink-3)">₾</span></div>
   <div class="l">{y} — გადასახდელი</div></div></div>
-<div class="card an"><div class="bd stat"><div class="v">{num(tot("paid"))} <span style="font-size:13px;color:var(--ink-3)">₾</span></div>
+<div class="card"><div class="bd stat"><div class="v">{num(tot("paid"))} <span style="font-size:13px;color:var(--ink-3)">₾</span></div>
   <div class="l">{y} — გადახდილი · სულ {num(all_paid)} ₾</div></div></div></div>"""
 
     # თვის დეტალი
@@ -7331,7 +7477,7 @@ def view_gsoc(q):
   <button class="btn" type="submit">შეჯერება</button>
   {f'<button class="btn gh" type="submit" name="clear" value="1">ჟურნალზე დაბრუნება</button>' if r['agreed'] else ''}
 </form>"""
-        month_html = f"""<div class="card an" id="tve" style="margin-bottom:14px"><div class="hd"><h2>{month_name(sel)}</h2>
+        month_html = f"""<div class="card" id="tve" style="margin-bottom:14px"><div class="hd"><h2>{month_name(sel)}</h2>
 <span class="note" style="margin-left:{'8px'}">{'შეჯერებული მაჩვენებელი' if r['agreed'] else 'ჟურნალის მიხედვით'}</span>
 <a class="btn sm" style="margin-left:auto" href="{GSOC_SLUG}/aqti/{sel}">მიღება-ჩაბარების აქტი</a>
 <a class="btn gh sm" href="{GSOC_SLUG}/aqti/{sel}.docx" data-docx>Word</a>
@@ -7363,7 +7509,7 @@ def view_gsoc(q):
                 f'<td class="r" style="white-space:nowrap"><a class="btn gh sm" href="{GSOC_SLUG}?y={y}&amp;pe={p["id"]}#pay">რედაქტ.</a>'
                 f'<form method="post" action="{GSOC_SLUG}/gadaxda/{p["id"]}/washla" style="display:inline" '
                 f'onsubmit="return confirm(\'გადახდა წაიშლება. გავაგრძელოთ?\')"><button class="btn gh sm" type="submit">წაშლა</button></form></td></tr>')
-    pay_html = f"""<div class="card an" id="pay" style="margin-bottom:14px"><div class="hd"><h2>გადახდები</h2>
+    pay_html = f"""<div class="card" id="pay" style="margin-bottom:14px"><div class="hd"><h2>გადახდები</h2>
 <span class="note" style="margin-left:auto">სულ გადახდილი {num(all_paid)} ₾ · სულ გადასახდელი {num(all_due)} ₾</span></div>
 <div class="bd"><form method="post" action="{GSOC_SLUG}/gadaxda" class="bar" style="align-items:flex-end;flex-wrap:wrap;gap:10px">
   <input type="hidden" name="id" value="{pe['id'] if pe else ''}"><input type="hidden" name="y" value="{y}">
@@ -8270,17 +8416,17 @@ def view_hz_list(q):
                   f'<td>{e(d["status"] or "მონახაზი")}</td><td class="r"><a class="btn gh sm" href="{HZ_SLUG}/{d["id"]}">გახსნა</a>'
                   f'<a class="btn gh sm" href="{HZ_SLUG}/{d["id"]}/bechdva">ბეჭდვა</a></td></tr>' for d in other)
     c.close()
-    body = f"<style>{HZ_CSS}</style>" + flash_html(q) + f'''<div class="card an" style="margin-bottom:14px"><div class="bd" style="font-size:13px">
+    body = f"<style>{HZ_CSS}</style>" + flash_html(q) + f'''<div class="card" style="margin-bottom:14px"><div class="bd" style="font-size:13px">
 სახიფათო ნარჩენის (აკუმულატორი, მაგ. <b>16 06 01*</b>) ტრანსპორტირებისას ივსება <b>დანართი I</b> — საინფორმაციო ფურცელი
 და <b>დანართი II</b> — ტრანსპორტირების ფორმა (WMS — <span class="mono">wms.mepa.gov.ge</span>).
 ნარჩენების მართვის კოდექსის მიხედვით: სახიფათო ნარჩენს აგროვებს და გადაზიდავს მხოლოდ რეგისტრირებული პირი (მუხ. 18.5);
 გადამზიდველს უნდა ჰქონდეს სატრანსპორტო საშუალების დაშვების მოწმობა, რომელიც მძღოლს თან აქვს (მუხ. 7.7);
 აღრიცხვის დოკუმენტაცია ინახება 3 წელი (მუხ. 29).</div></div>
-<div class="card an"><div class="hd"><h2>შპს „ხარხე"-ზე გადაცემული აკუმულატორი</h2>
+<div class="card"><div class="hd"><h2>შპს „ხარხე"-ზე გადაცემული აკუმულატორი</h2>
 <a class="btn gh sm" style="margin-left:auto" href="{HZ_SLUG}/axali">ფორმა ჩანაწერის გარეშე</a></div>
 <div class="wrap"><table><thead><tr><th>თარიღი</th><th class="r">კგ</th><th>ფორმა</th><th></th></tr></thead>
 <tbody>{tr or '<tr><td colspan="4" class="dim">შპს ხარხეზე გადაცემა ჯერ არ არის.</td></tr>'}</tbody></table></div></div>
-{f'<div class="card an" style="margin-top:14px"><div class="hd"><h2>სხვა ფორმები</h2></div><div class="wrap"><table><tbody>{otr}</tbody></table></div></div>' if otr else ""}'''
+{f'<div class="card" style="margin-top:14px"><div class="hd"><h2>სხვა ფორმები</h2></div><div class="wrap"><table><tbody>{otr}</tbody></table></div></div>' if otr else ""}'''
     return page("სახიფათო ნარჩენის ტრანსპორტირება", body, "hzw",
                 sub='აკუმულატორი → შპს „ხარხე" · დანართი I და დანართი II')
 
@@ -8363,19 +8509,19 @@ def view_hz_form(q, did=None):
            if ent else '<div class="note">ჩანაწერთან დაუკავშირებელი ფორმა</div>')
     body = f"<style>{HZ_CSS}</style>" + flash_html(q) + f'''<form method="post" action="{HZ_SLUG}/{did or 'axali'}" class="hzf">
 <input type="hidden" name="entry_id" value="{eid}">
-<div class="card an" style="margin-bottom:14px"><div class="bd">{src}
+<div class="card" style="margin-bottom:14px"><div class="bd">{src}
 <div class="g" style="margin-top:8px"><div class="fld"><label>№ (WMS-ის ნომერი)</label><input name="doc_no" value="{e(doc_no)}" placeholder="მაგ. 582780173"></div>
 <div class="fld"><label>თარიღი</label><input type="date" name="doc_date" value="{e(doc_date)}"></div>
 <div class="fld"><label>სტატუსი</label><select name="status">{st_opts}</select></div></div></div></div>
-<div class="card an" style="margin-bottom:14px"><div class="hd"><h2>ნარჩენი — სახეობა და ოდენობა</h2></div><div class="bd">
+<div class="card" style="margin-bottom:14px"><div class="hd"><h2>ნარჩენი — სახეობა და ოდენობა</h2></div><div class="bd">
 <div id="hzwarn" class="flash err" hidden>არჩეული სახეობა სახიფათო არ არის (კოდს „*" არ აქვს) — დანართები I/II სახიფათო ნარჩენისთვისაა.</div>
 {items_html}</div></div>
-<div class="card an" style="margin-bottom:14px"><div class="hd"><h2>მხარეები (დანართი II, 1–4)</h2></div><div class="bd">
+<div class="card" style="margin-bottom:14px"><div class="hd"><h2>მხარეები (დანართი II, 1–4)</h2></div><div class="bd">
 {"".join(pfs(k, t) for k, t in HZ_PARTS)}</div></div>
-<div class="card an" style="margin-bottom:14px"><div class="hd"><h2>გადამზიდველი (5–6)</h2></div><div class="bd">
+<div class="card" style="margin-bottom:14px"><div class="hd"><h2>გადამზიდველი (5–6)</h2></div><div class="bd">
 <div class="note" style="margin-bottom:8px">გადამზიდველი უნდა იყოს რეგისტრირებული (კოდექსი, მუხ. 18.5) და ჰქონდეს სატრანსპორტო საშუალების დაშვების მოწმობა (მუხ. 7.7).</div>
 {cfs("car1", "5. გადამზიდველი №1")}{cfs("car2", "6. გადამზიდველი №2")}</div></div>
-<div class="card an" style="margin-bottom:14px"><div class="hd"><h2>დადასტურება (11–14)</h2></div><div class="bd"><div class="g">{dt_in}</div></div></div>
+<div class="card" style="margin-bottom:14px"><div class="hd"><h2>დადასტურება (11–14)</h2></div><div class="bd"><div class="g">{dt_in}</div></div></div>
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px"><button class="btn" type="submit">შენახვა</button>
 <a class="btn gh" href="{HZ_SLUG}">დაბრუნება</a></div></form>
 <script>var HZW={wjs};
@@ -8723,7 +8869,7 @@ TRIP_CSS = """
   border-right:1px solid var(--rule);border-bottom:1px solid var(--rule)}
 .cal .day{min-height:118px;padding:6px 6px 8px;border-right:1px solid var(--rule);
   border-bottom:1px solid var(--rule);cursor:pointer;display:flex;flex-direction:column;gap:4px;
-  min-width:0;transition:background .12s}
+  min-width:0}
 .cal .day:hover{background:#F7F9F6}
 .cal .day.out{background:#FAFBF9}
 .cal .day.out .dn{color:#B4BBB5}
@@ -8744,7 +8890,7 @@ TRIP_CSS = """
 .tripw .trip{flex:1;min-width:0}
 .trip.gone{border-color:#E0C2B7;border-left-color:var(--warn);background:#FBF1EE;color:#7E2F1A}
 .tdel{flex:0 0 22px;border:1px solid var(--rule);background:#fff;border-radius:4px;color:var(--ink-3);
-  font-size:14px;line-height:1;cursor:pointer;padding:0;opacity:0;transition:opacity .12s}
+  font-size:14px;line-height:1;cursor:pointer;padding:0;opacity:0}
 .day:hover .tdel,.tdel:focus-visible{opacity:.45}
 .tdel:not(:disabled){opacity:1;color:var(--warn);border-color:#E0C2B7}
 .tdel:not(:disabled):hover{background:#FBF1EE}
@@ -10261,11 +10407,7 @@ body{{background:var(--ink)}}
 .auth .lead{{color:var(--ink-3);font-size:13.5px;margin-bottom:20px}}
 .auth .brandline{{color:#8D978F;font-size:13px;text-align:center;margin-bottom:18px}}
 .auth .brandline b{{display:block;color:#fff;font-size:16px;margin-bottom:3px}}
-.auth .alogo{{display:block;width:190px;max-width:70%;margin:0 auto 22px;animation:logoIn .9s cubic-bezier(.2,.8,.2,1) both}}
-.auth .card{{animation:fadeUp .6s .15s cubic-bezier(.2,.8,.2,1) both}}
-@keyframes logoIn{{from{{opacity:0;transform:translateY(-10px) scale(.96)}}to{{opacity:1;transform:none}}}}
-@keyframes fadeUp{{from{{opacity:0;transform:translateY(14px)}}to{{opacity:1;transform:none}}}}
-@media (prefers-reduced-motion:reduce){{.auth .alogo,.auth .card{{animation:none}}}}
+.auth .alogo{{display:block;width:190px;max-width:70%;margin:0 auto 22px}}
 </style></head><body class="authp">
 <div class="auth">
   <div class="brandline"><img class="alogo" src="{LOGO_LIGHT}" alt="Tegeta Green Planet"><b>{e(ORG)}</b>ნარჩენების აღრიცხვის ბაზა</div>
@@ -12537,6 +12679,15 @@ def export_csv(q):
 
 # ─────────────────────────────────────────────── HTTP
 
+def safe_local(to):
+    """გადამისამართება მხოლოდ ამავე პროგრამის გვერდზე: ფორმიდან მოსული „back"
+    სხვა საიტზე (//evil.ge, https://...) ან სათაურის გატეხვით (\r\n) ვერ გაგიყვანთ."""
+    to = re.sub(r"[\x00-\x1f\x7f]", "", str(to or ""))
+    if to.startswith("/") and not to.startswith(("//", "/\\")):
+        return to
+    return "/" + to if to.startswith("?") else "/"
+
+
 class App(BaseHTTPRequestHandler):
     server_version = "RecsolTyres/1.0"
 
@@ -12590,7 +12741,7 @@ class App(BaseHTTPRequestHandler):
                          "application/json; charset=utf-8")
 
     def redirect(self, to):
-        self.send_response(303); self.send_header("Location", to)
+        self.send_response(303); self.send_header("Location", safe_local(to))
         self.send_header("Content-Length", "0"); self.end_headers()
 
     def form(self):
@@ -12647,7 +12798,7 @@ class App(BaseHTTPRequestHandler):
 
     def redirect_with_cookie(self, to, tok, clear=False):
         self.send_response(303)
-        self.send_header("Location", to)
+        self.send_header("Location", safe_local(to))
         if clear:
             self.send_header("Set-Cookie", "recsol_sid=; Path=/; Max-Age=0; "
                                            "HttpOnly; SameSite=Lax")
@@ -12754,6 +12905,11 @@ class App(BaseHTTPRequestHandler):
                                  headers={"Content-Disposition": 'attachment; filename="zeganakveturi.csv"'})
             if path == "/mgv":
                 return self.send(view_mgv(q))
+            if path == "/mgv/importi.xlsx":
+                year = qint(q, "y", int(today()[:4]))
+                return self.send(mgv_import_xlsx(year),
+                                 ctype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                 headers={"Content-Disposition": f'attachment; filename="mgv-import-{year}.xlsx"'})
             if path == "/mgv/importi":
                 return self.send(view_mgv_import(q, q.get("ok", ""), q.get("err", "")))
             if path == "/mgv/parametrebi":
@@ -13471,7 +13627,7 @@ img.full{{max-width:none;cursor:zoom-out}}</style></head><body>
             m = re.match(r"^/aqtis-faili/(\d+)/washla$", path)
             if m:
                 fid = int(m.group(1))
-                back = f.get("back", ["/xelmowerili"])[0]
+                back = f.get("back", ["/xelmowerili"])[0] or "/xelmowerili"
                 c = conn()
                 r = c.execute("SELECT * FROM act_files WHERE id=?", (fid,)).fetchone()
                 if r:
