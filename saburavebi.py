@@ -1641,6 +1641,17 @@ def calc_tons(light, truck, conf, d=None):
     return round((light * lk + truck * tk) / 1000.0, 3)
 
 
+def split_tons(light, truck, tons, kg):
+    """ჩანაწერის წონა ტიპებად: (მსუბუქი, სატვირთო, დაუდგენელი), ტ. kg — tyre_kg() შედეგი.
+    შერეულ ჩანაწერში ფაქტობრივი წონა კოეფიციენტების პროპორციით იყოფა, ამიტომ ჯამი ყოველთვის
+    ჩანაწერის წონის ტოლია; თუ ცალობა არ წერია — წონა „დაუდგენელია"."""
+    l_, t_, tons = (light or 0) * kg[0], (truck or 0) * kg[1], tons or 0.0
+    if l_ + t_ <= 0:
+        return 0.0, 0.0, tons
+    lt = tons * l_ / (l_ + t_)
+    return lt, tons - lt, 0.0
+
+
 def kg_hint(conf):
     """კოეფიციენტების მოკლე აღწერა ფორმებისთვის"""
     parts = [f"მსუბუქი {conf['light_kg']:g} კგ · სატვირთო {conf['truck_kg']:g} კგ"
@@ -2485,11 +2496,11 @@ def row_html(r, wh, bal=None):
     mib = mib_eligible(r, wh, k)
     if mib and "mib_act" in r.keys() and r["mib_act"] == "არის":
         actcell += ('<div style="margin-top:4px"><a class="tag t-in" href="/mibareba/dge/'
-                    f'{r["edate"]}#files" title="ხელმოწერილი მიბარების აქტი ატვირთულია">მიბ. ✓</a></div>')
+                    f'{r["edate"]}?e={r["id"]}#files" title="ხელმოწერილი მიბარების აქტი ატვირთულია">მიბ. ✓</a></div>')
     if mib:
         btns += (f'<a class="btn gh sm" href="/mibareba/dge/{r["edate"]}.docx" data-docx '
                  f'title="მიბარების აქტი Word-ში — {geo_date(r["edate"])}-ის ყველა ოპერაცია ერთ აქტში">მიბარ.</a>'
-                 f'<a class="btn gh sm" href="/mibareba/dge/{r["edate"]}" title="დღის მიბარების აქტის ნახვა">ნახვა</a>'
+                 f'<a class="btn gh sm" href="/mibareba/dge/{r["edate"]}?e={r["id"]}" title="დღის მიბარების აქტის ნახვა">ნახვა</a>'
                  )
     if "act2" in r.keys() and two_acts_quick(r, wh):
         up_opts = [("tyre", f"ნარჩენების გადაცემის აქტი 1 ({r['debit']} → მგვ)"),
@@ -3739,24 +3750,37 @@ def view_stock(q):
 <a class="btn gh sm" href="/kontragentebi/{wh_id.get(name, 0)}">რედაქტ.</a></td></tr>"""
 
     # წლიური მოძრაობა
+    conf = cfg(c)
+    kgs = {}          # თარიღი → (მსუბუქი კგ, სატვირთო კგ)
     years = {}
     for r in rows:
         y = r["edate"][:4]
         k = kind_of(r["debit"], r["credit"], wh)
         d = years.setdefault(y, {"in": 0.0, "out": 0.0, "direct": 0.0, "internal": 0.0,
-                                 "l": 0, "t": 0, "n": 0})
+                                 "l": 0, "t": 0, "n": 0, "lt": 0.0, "tt": 0.0, "ut": 0.0})
         d[k] += r["tons"]; d["l"] += r["light"]; d["t"] += r["truck"]; d["n"] += 1
+        if r["edate"] not in kgs:
+            kgs[r["edate"]] = tyre_kg(conf, r["edate"])
+        lt, tt, ut = split_tons(r["light"], r["truck"], r["tons"], kgs[r["edate"]])
+        d["lt"] += lt; d["tt"] += tt; d["ut"] += ut
     ytr = ""
     run = 0.0
     for y in sorted(years):
         d = years[y]; run += d["in"] - d["out"]
         ytr += f"""<tr><td><b>{y}</b></td><td class="r mono">{pcs(d['n'])}</td>
-<td class="r mono">{pcs(d['l'])}</td><td class="r mono">{pcs(d['t'])}</td>
+<td class="r mono">{pcs(d['l'])}</td><td class="r mono"><b>{num(d['lt'])}</b></td>
+<td class="r mono">{pcs(d['t'])}</td><td class="r mono"><b>{num(d['tt'])}</b></td>
 <td class="r mono" style="color:var(--in)">{num(d['in'])}</td>
 <td class="r mono" style="color:var(--out)">{num(d['out'])}</td>
 <td class="r mono" style="color:var(--direct)">{num(d['direct'])}</td>
 <td class="r mono"><b>{num(run)}</b></td></tr>"""
     c.close()
+    unk = [(y, years[y]["ut"]) for y in sorted(years) if abs(years[y]["ut"]) >= 0.005]
+    ynote = ("მსუბუქის და სატვირთოს ტონა ჩანაწერის წონიდანაა; თუ ერთ ჩანაწერში ორივეა, წონა იყოფა "
+             "ერთი საბურავის წონის კოეფიციენტების პროპორციით.")
+    if unk:
+        ynote += (" ცალობა არ არის მითითებული, ამიტომ არცერთ სვეტში არ შედის: "
+                  + ", ".join(f"{y} — {num(v)} ტ" for y, v in unk) + ".")
 
     body = f"""<div class="hero" style="padding:18px 24px">
   <div><div class="lbl">ჯამური ნაშთი</div><div class="big">{num(tot)}<i>ტონა</i></div></div>
@@ -3771,10 +3795,11 @@ def view_stock(q):
 <tbody>{tr}</tbody></table></div>
 
 <div class="card"><div class="hd"><h2>მოძრაობა წლების მიხედვით</h2></div>
-<table><thead><tr><th>წელი</th><th class="r">ჩანაწერი</th><th class="r">მსუბ., ცალი</th>
-<th class="r">სატვ., ცალი</th><th class="r">საწყობში, ტ</th><th class="r">საწყობიდან, ტ</th>
+<div class="wrap"><table><thead><tr><th>წელი</th><th class="r">ჩანაწერი</th><th class="r">მსუბ., ცალი</th>
+<th class="r">მსუბ., ტ</th><th class="r">სატვ., ცალი</th><th class="r">სატვ., ტ</th><th class="r">საწყობში, ტ</th><th class="r">საწყობიდან, ტ</th>
 <th class="r">პირდაპირი, ტ</th><th class="r">ნაშთი წლის ბოლოს</th></tr></thead>
-<tbody>{ytr}</tbody></table></div>"""
+<tbody>{ytr}</tbody></table></div>
+<div class="note" style="padding:10px 16px">{ynote}</div></div>"""
     ok = q.get("ok", "") if isinstance(q, dict) else ""
     if ok:
         body = f'<div class="flash">{e(ok)}</div>' + body
@@ -5432,12 +5457,13 @@ def view_tgp_act(q, eid=None, day=None, whs=None):
             f'{info_in}<div class="note" style="margin-top:6px">ცალი = მსუბუქი + სატვირთო. რეკვიზიტები: '
             f'<a href="/weistlesi/parametrebi">მიბარების აქტის რეკვიზიტები</a></div></div></div>')
     docx = f"{base}.docx" + (f"?{wq}" if wq else "")
-    back = base + (f"?{wq}" if wq else "")
+    eq = f"e={q['e']}" if q.get("e", "").isdigit() else ""
+    back = base + ("?" + "&".join(x for x in (wq, eq) if x) if (wq or eq) else "")
     ids = [r["id"] for r in rows]
     multi = len(ids) > 1
     panel = "" if err else f'<div style="max-width:820px;margin:0 auto">' + files_panel(
-        "mib", ids[0], back, eids=ids if multi else None,
-        title="ხელმოწერილი მიბარების აქტი") + "</div>"
+        "mib", ids[0], back, eids=ids, title="ხელმოწერილი მიბარების აქტი",
+        focus=int(q["e"]) if q.get("e", "").isdigit() else None) + "</div>"
     up_btn = "" if err else (
         # მიბარების აქტი ებმება მხოლოდ აქტში შესულ (მონიშნული საწყობების) ჩანაწერებს
         quick_upload("mib", ids[0], back, "ხელმოწერილის ატვირთვა", eids=ids, cls="btn gh"))
@@ -10676,6 +10702,58 @@ def entry_file_kinds(eid):
         + (["mib"] if mib_eligible(en, wh) else [])
 
 
+# ── ატვირთული აქტის შემოწმება ჩანაწერთან: ფაილის სახელში ნომერი / თარიღი / მხარე / საწყობი ──
+_ACTNO_RE = re.compile(r"(?<!\d)(20\d\d)[-/](\d{4})(?!\d)")
+
+
+def fname_dates(name):
+    """ფაილის სახელის თარიღები: 05.08.2026 (დღე.თვე.წელი) და 7-24-2026 (თვე-დღე-წელი)"""
+    out = set()
+    for d, m, y in re.findall(r"(?<!\d)(\d{1,2})\.(\d{1,2})\.(20\d\d)(?!\d)", name or ""):
+        out.add(f"{y}-{int(m):02d}-{int(d):02d}")
+    for m, d, y in re.findall(r"(?<!\d)(\d{1,2})-(\d{1,2})-(20\d\d)(?!\d)", name or ""):
+        out.add(f"{y}-{int(m):02d}-{int(d):02d}")
+    return out
+
+
+def act_file_check(c, kind, en, name, strict=False):
+    """None — ფაილი ამ ჩანაწერს შეესაბამება; სხვა შემთხვევაში — მიზეზი.
+    strict (ავტომატური მიბმა სხვა ჩანაწერზე): ფაილის სახელში თარიღი აუცილებელია და უნდა ემთხვეოდეს"""
+    if kind not in TYRE_FILE_KINDS or en is None:
+        return None
+    name = name or ""
+    ds = fname_dates(name)
+    if ds and en["edate"] not in ds:
+        return (f"ფაილის თარიღი ({', '.join(geo_date(x) for x in sorted(ds))}) ≠ "
+                f"ჩანაწერის თარიღი ({geo_date(en['edate'])})")
+    if strict and not ds:
+        return "ფაილის სახელში თარიღი არ არის — ავტომატურად არ ებმება"
+    if kind == "mib":
+        whs = [w.strip() for w in re.findall(r"\(([^()]*საწყობ[^()]*)\)", name)]
+        if whs and en["credit"] not in whs:
+            return f"ფაილის საწყობი ({', '.join(whs)}) ≠ ჩანაწერის საწყობი ({en['credit']})"
+        return None
+    nums = {f"{a}/{b}" for a, b in _ACTNO_RE.findall(name)}
+    want = (en["act_no2"] if kind == "tyre2" else en["act_no"]) or ""
+    if nums:
+        if want and want not in nums:
+            return f"ფაილის აქტის № ({', '.join(sorted(nums))}) ≠ ჩანაწერის № ({want})"
+        if not want:
+            q_ = ",".join("?" * len(nums))
+            o = c.execute(f"SELECT id FROM entries WHERE id<>? AND (act_no IN ({q_}) OR act_no2 IN ({q_})) LIMIT 1",
+                          (en["id"], *nums, *nums)).fetchone()
+            if o:
+                return f"ფაილის აქტის № ({', '.join(sorted(nums))}) სხვა ჩანაწერს ეკუთვნის"
+    own = (en["credit"] if kind == "tyre2" else en["debit"]) or ""
+    wh = warehouses(c)
+    names = {r[0] for r in c.execute("SELECT DISTINCT debit FROM entries UNION SELECT DISTINCT credit FROM entries")
+             if r[0] and len(r[0]) > 4 and r[0] not in wh}
+    seen = [x for x in names if x in name]
+    if seen and own and not any(x == own or x in own or own in x for x in seen):
+        return f"ფაილში მითითებული მხარე ({', '.join(sorted(seen)[:2])}) ≠ ჩანაწერის მხარე ({own})"
+    return None
+
+
 def kind_move_form(r, back):
     """არასწორი ტიპით ატვირთული ფაილის გადატანა: გადაცემის აქტი ↔ მიბარების აქტი"""
     if r["kind"] not in TYRE_FILE_KINDS:
@@ -10694,17 +10772,30 @@ def kind_move_form(r, back):
             f'{o}</select></form>')
 
 
-def files_panel(kind, eid, back, eids=None, title="ხელმოწერილი აქტი"):
+def files_panel(kind, eid, back, eids=None, title="ხელმოწერილი აქტი", focus=None):
     """ატვირთვის ფორმა და დამაგრებული ფაილების სია — აქტის გვერდისთვის.
     eids — მიბარების აქტის დღის ჯამი: ფაილი ყველა ამ ჩანაწერს ებმება"""
     c = conn()
     kinds_ok = []
+    ent_lbl = {}
     if eids:
+        # დღის აქტი: მიბარების აქტი (ერთი ფაილი ყველა ჩანაწერზე — ერთხელ ჩანს) და ამავე ჩანაწერების
+        # ნარჩენების გადაცემის აქტები — ყველა ატვირთული აქტი ერთ სიაში
         seen, rows = set(), []
         for x in eids:
-            for r in act_files_for(c, kind, x):
-                if r["fname"] not in seen:
-                    seen.add(r["fname"]); rows.append(r)
+            # გადაცემის აქტები — მხოლოდ იმ ჩანაწერისა, საიდანაც გაიხსნა (focus); სხვისი არ ჩანს
+            kinds = ("mib", "tyre", "tyre2") if (kind == "mib" and x == focus) else (kind,)
+            er = c.execute("SELECT debit, credit FROM entries WHERE id=?", (x,)).fetchone()
+            for r in c.execute(f"SELECT * FROM act_files WHERE entry_id=? AND kind IN ({','.join('?' * len(kinds))}) "
+                               "ORDER BY id DESC", (x, *kinds)):
+                key = (r["kind"], r["fname"])
+                if key not in seen:
+                    seen.add(key); rows.append(r)
+                    if er and r["kind"] != "mib":
+                        ent_lbl[r["id"]] = f"{er['debit']} → {er['credit']}"
+        rows.sort(key=lambda r: (r["kind"] != "mib", -r["id"]))
+        if any(r["kind"] != "mib" for r in rows):
+            title = "ხელმოწერილი აქტები — მიბარების და ნარჩენების გადაცემის"
     elif kind in TYRE_FILE_KINDS:
         # საბურავის ჩანაწერი: გადაცემის და მიბარების აქტები ერთ სიაში, ტიპის მითითებით —
         # ტიპის შეცვლისას ფაილი სიიდან არ ქრება
@@ -10729,7 +10820,7 @@ def files_panel(kind, eid, back, eids=None, title="ხელმოწერი�
     lst = ""
     for r in rows:
         lst += f"""<tr><td><a href="/aqtis-faili/{r['id']}/naxva" data-fv="{r['id']}">{e(r['orig_name'] or r['fname'])}</a>
-<div class="note">{e(SRC_LABEL.get(r['source'], r['source']))} · {human_size(r['size'])}
+<div class="note">{(e(TYRE_FILE_KINDS.get(r['kind'], '')) + ': ' + e(ent_lbl[r['id']]) + ' · ') if r['id'] in ent_lbl else ''}{e(SRC_LABEL.get(r['source'], r['source']))} · {human_size(r['size'])}
 {f" · {e(r['note'])}" if r['note'] else ""}</div>{kind_move_form(r, back) if len(kinds_ok) > 1 or eids or kind == "mib" else ""}</td>
 <td class="mono dim">{e(r['created_at'])}</td>
 <td class="r" style="white-space:nowrap">
@@ -10761,7 +10852,7 @@ def files_panel(kind, eid, back, eids=None, title="ხელმოწერი�
   </div>
   <div class="note" style="margin-top:6px">მიიღება PDF, DOCX, JPG და PNG, 25 მბ-მდე.
   ატვირთვისთანავე {"ყველა შესული ჩანაწერის მიბარების" if eids and len(eids) > 1 else "არჩეული"} აქტის სტატუსი ხდება „არის".
-  {"<br>მიბარების აქტი ავტომატურად ებმება ამავე თარიღის ყველა ჩანაწერს, სადაც კრედიტში " + e(RECSOL_WH) + " წერია; გადაცემის აქტი — მხოლოდ ამ ჩანაწერს." if (kind == "mib" or "mib" in kinds_ok) else ""}</div>
+  {"<br>მიბარების აქტი ებმება აქტში შესულ (მონიშნული საწყობების) ჩანაწერებს; გადაცემის აქტი — მხოლოდ თავის ჩანაწერს." if (kind == "mib" or "mib" in kinds_ok) else ""}</div>
 </form></div></div>'''
 
 
@@ -13309,10 +13400,15 @@ img.full{{max-width:none;cursor:zoom-out}}</style></head><body>
                     return self.redirect(back + "?err=" + urllib.parse.quote(
                         "ფაილი არ აგირჩევიათ."))
                 c = conn()
-                ok, errs = 0, []
+                ok, errs, skipped, linked = 0, [], [], {eid}
+                ent = lambda x: c.execute("SELECT * FROM entries WHERE id=?", (x,)).fetchone()
                 for nm, data in ups:
                     if not nm:
                         continue
+                    # ფაილის სახელი (№, თარიღი, მხარე, საწყობი) მოწმდება ჩანაწერთან — შეუსაბამო არ ებმება
+                    bad = act_file_check(c, kind, ent(eid), nm) if kind in TYRE_FILE_KINDS else None
+                    if bad:
+                        errs.append(f"{nm}: {bad}"); continue
                     fid, er = store_file(c, kind, eid, nm, data, "upload",
                                          note=fields.get("note", ""))
                     if er:
@@ -13322,13 +13418,21 @@ img.full{{max-width:none;cursor:zoom-out}}</style></head><body>
                         if extra:
                             src_ = c.execute("SELECT * FROM act_files WHERE id=?", (fid,)).fetchone()
                             for x in extra:
+                                # ჟურნალიდან (ავტომატური) — თარიღი აუცილებელია; აქტის გვერდზე მონიშნულებზე — მხოლოდ შეუსაბამობა
+                                bad = act_file_check(c, kind, ent(x), nm, strict=not fields.get("eids", "").strip())
+                                if bad:
+                                    skipped.append(x); continue
+                                if c.execute("SELECT 1 FROM act_files WHERE kind=? AND entry_id=? AND orig_name=?",
+                                             (kind, x, src_["orig_name"])).fetchone():
+                                    continue
                                 c.execute("INSERT INTO act_files(kind,entry_id,fname,orig_name,size,"
                                           "source,doc_id,note) VALUES(?,?,?,?,?,?,?,?)",
                                           (kind, x, src_["fname"], src_["orig_name"], src_["size"],
                                            "upload", 0, src_["note"]))
+                                linked.add(x)
                 if ok:
                     tbl, acol, _ = act_cols(kind)
-                    for x in [eid] + extra:
+                    for x in linked:
                         c.execute(f"UPDATE {tbl} SET {acol}='არის' WHERE id=?", (x,))
                     log(c, "file", eid, f"ხელმოწერილი აქტი: +{ok}")
                 c.commit(); c.close()
@@ -13336,7 +13440,8 @@ img.full{{max-width:none;cursor:zoom-out}}</style></head><body>
                 if errs and not ok:
                     return self.redirect(back + sep + "err=" + urllib.parse.quote(
                         " · ".join(errs)[:300]))
-                msg = f"შენახულია {ok} ფაილი."
+                msg = f"შენახულია {ok} ფაილი." + (f" {len(linked) - 1} სხვა ჩანაწერსაც მიება." if len(linked) > 1 else "") \
+                    + (f" {len(set(skipped))} ჩანაწერზე არ მიება — ფაილის სახელი არ შეესაბამება." if skipped else "")
                 if errs:
                     msg += " ვერ შევინახე: " + " · ".join(errs)[:200]
                 return self.redirect(back + sep + "ok=" + urllib.parse.quote(msg))
@@ -13594,6 +13699,10 @@ img.full{{max-width:none;cursor:zoom-out}}</style></head><body>
                     err = "ამ ჩანაწერზე მიბარების აქტი არ დგება."
                 elif new == "tyre2" and not two_acts_quick(en, wh):
                     err = "ამ ჩანაწერს მეორე გადაცემის აქტი არ აქვს."
+                else:
+                    bad = act_file_check(c, new, en, r["orig_name"] or r["fname"])
+                    if bad:
+                        err = "ფაილი ამ ჩანაწერს არ შეესაბამება: " + bad
                 if err:
                     c.close(); return self.redirect(back + sep + "err=" + urllib.parse.quote(err))
                 if new != r["kind"]:
@@ -13607,7 +13716,8 @@ img.full{{max-width:none;cursor:zoom-out}}</style></head><body>
                     c.execute("UPDATE act_files SET kind=? WHERE id=?", (new, fid))
                     if new == "mib":
                         for x in mib_recsol_day_ids(r["entry_id"]):
-                            if x != r["entry_id"]:
+                            ex = c.execute("SELECT * FROM entries WHERE id=?", (x,)).fetchone()
+                            if x != r["entry_id"] and not act_file_check(c, "mib", ex, r["orig_name"] or "", strict=True):
                                 c.execute("INSERT INTO act_files(kind,entry_id,fname,orig_name,size,source,"
                                           "doc_id,note) VALUES('mib',?,?,?,?,?,0,?)",
                                           (x, r["fname"], r["orig_name"], r["size"], r["source"], r["note"]))
