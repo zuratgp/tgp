@@ -1652,24 +1652,25 @@ def split_tons(light, truck, tons, kg):
     return lt, tons - lt, 0.0
 
 
-def tyre_split_card(rows, conf):
-    """ჯამური ბარათი: მსუბუქი / სატვირთო — ცალი და ტონა"""
-    kgs, l, t, lt, tt, ut = {}, 0, 0, 0.0, 0.0, 0.0
-    for r in rows:
-        d = r["edate"]
-        if d not in kgs:
-            kgs[d] = tyre_kg(conf, d)
-        a, b, u = split_tons(r["light"], r["truck"], r["tons"], kgs[d])
-        l += r["light"] or 0; t += r["truck"] or 0
-        lt += a; tt += b; ut += u
-    unk = (f'<div class="note" style="margin-top:4px">ცალობის გარეშე ჩაწერილი: {num(ut)} ტ</div>'
-           if abs(ut) >= 0.005 else "")
+def tyre_split_card(rows, loc=""):
+    """ჯამური ბარათი: ცალობა — rows-ის ჯამი; ტონა — ამჟამინდელი ნაშთი საწყობებში ტიპებად
+    (ფილტრის პერიოდზე არ არის დამოკიდებული; loc — კონკრეტული საწყობი, თუ ის არჩეულია)"""
+    c = conn(); wh = warehouses(c)
+    sp = wh_split(list(c.execute("SELECT * FROM entries ORDER BY edate,id")), wh, cfg(c))
+    c.close()
+    where = "საწყობებში"
+    if loc in sp:
+        sp = {loc: sp[loc]}; where = loc
+    lt, tt, ut = (sum(x[k] for x in sp.values()) for k in ("l", "t", "u"))
+    unk = f" · ტიპი უცნობია: {num(ut)} ტ" if abs(ut) >= 0.005 else ""
+    l = sum(r["light"] or 0 for r in rows); t = sum(r["truck"] or 0 for r in rows)
     return (f'<div class="card"><div class="bd stat"><div class="v">{pcs(l)} / {pcs(t)}</div>'
             f'<div class="l">მსუბუქი / სატვირთო, ცალი</div>'
-            f'<div class="v" style="font-size:20px;margin-top:10px">{num(lt)} / {num(tt)}</div>'
-            f'<div class="l">მსუბუქი / სატვირთო, ტონა</div>{unk}'
-            f'<div class="note" style="margin-top:4px">ბრუნვა: შემოსული და გასული ერთად. '
-            f'<a href="/nashti">ნაშთი საწყობებში</a></div></div></div>')
+            f'<div class="l" style="margin-top:12px"><b>ამჟამად — {e(where)}</b></div>'
+            f'<div style="display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:2px">'
+            f'<div><div class="v" style="font-size:20px">{num(lt)} ტ</div><div class="l">მსუბუქი</div></div>'
+            f'<div><div class="v" style="font-size:20px">{num(tt)} ტ</div><div class="l">სატვირთო</div></div></div>'
+            f'<div class="note" style="margin-top:4px">სულ ნაშთი {num(lt + tt + ut)} ტ{unk}</div></div></div>')
 
 
 def kg_hint(conf):
@@ -2611,7 +2612,7 @@ def view_journal(q, flash=""):
         if k == "in": s_in += r["tons"]
         elif k == "out": s_out += r["tons"]
         elif k == "direct": s_dir += r["tons"]
-    split_card = tyre_split_card(rows, cfg(c))
+    split_card = tyre_split_card(rows, q.get("loc", ""))
 
     tr = "".join(row_html(r, wh, running.get(r["id"])) for r in chunk) or \
         '<tr><td colspan="10" style="padding:30px;text-align:center" class="dim">ფილტრს ჩანაწერი არ შეესაბამება. შეცვალეთ პერიოდი ან გაასუფთავეთ ფილტრი.</td></tr>'
@@ -12492,7 +12493,7 @@ def view_reports(q):
   <div class="card"><div class="bd stat"><div class="v">{num(T['tons'])}</div><div class="l">სულ ბრუნვა, ტ</div></div></div>
   <div class="card"><div class="bd stat"><div class="v" style="color:var(--in)">{num(T['in'])}</div><div class="l">საწყობში მიღება, ტ</div></div></div>
   <div class="card"><div class="bd stat"><div class="v" style="color:var(--out)">{num(T['out'])}</div><div class="l">საწყობიდან გატანა, ტ</div></div></div>
-  {tyre_split_card(rows, cfg())}
+  {tyre_split_card(rows)}
 </div>
 
 <div class="card"><div class="wrap"><table><thead><tr><th>{hdr}</th><th class="r">ჩანაწერი</th>
