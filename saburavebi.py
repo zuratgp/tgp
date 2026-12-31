@@ -1667,7 +1667,9 @@ def tyre_split_card(rows, conf):
     return (f'<div class="card"><div class="bd stat"><div class="v">{pcs(l)} / {pcs(t)}</div>'
             f'<div class="l">მსუბუქი / სატვირთო, ცალი</div>'
             f'<div class="v" style="font-size:20px;margin-top:10px">{num(lt)} / {num(tt)}</div>'
-            f'<div class="l">მსუბუქი / სატვირთო, ტონა</div>{unk}</div></div>')
+            f'<div class="l">მსუბუქი / სატვირთო, ტონა</div>{unk}'
+            f'<div class="note" style="margin-top:4px">ბრუნვა: შემოსული და გასული ერთად. '
+            f'<a href="/nashti">ნაშთი საწყობებში</a></div></div></div>')
 
 
 def kg_hint(conf):
@@ -1705,6 +1707,34 @@ def wh_balances(c, wh):
         if r["credit"] in bal: bal[r["credit"]] += r["tons"]
         if r["debit"]  in bal: bal[r["debit"]]  -= r["tons"]
     return {k: round(v, 3) for k, v in sorted(bal.items(), key=lambda x: -x[1])}
+
+def wh_split(rows, wh, conf):
+    """მიმდინარე ნაშთი ტიპებად: {საწყობი: {"l": მსუბუქი, "t": სატვირთო, "u": დაუდგენელი, "est": შეფასებით}}, ტ.
+    l + t + u ყოველთვის wh_balances-ის ნაშთის ტოლია. rows — თარიღის ზრდადობით.
+    ცალობის გარეშე ჩაწერილი წონა ტიპებად იყოფა საწყობის იმდროინდელი შემადგენლობის პროპორციით
+    (გასვლისას — გამცემი საწყობის); est — ასე განაწილებული წონის ჯამი."""
+    out = {w: {"l": 0.0, "t": 0.0, "u": 0.0, "est": 0.0} for w in wh}
+    kgs = {}
+    for r in rows:
+        src, dst = out.get(r["debit"]), out.get(r["credit"])
+        if src is dst:            # გარე გადაცემა ან იგივე საწყობი — ნაშთი არ იცვლება
+            continue
+        d = r["edate"]
+        if d not in kgs:
+            kgs[d] = tyre_kg(conf, d)
+        l, t, u = split_tons(r["light"], r["truck"], r["tons"], kgs[d])
+        est = 0.0
+        if u:
+            mix = src if src is not None else dst
+            ml, mt = max(mix["l"], 0.0), max(mix["t"], 0.0)
+            if ml + mt > 0.0005:
+                est = abs(u)
+                l = u * ml / (ml + mt); t = u - l; u = 0.0
+        for side, sign in ((dst, 1), (src, -1)):
+            if side is not None:
+                side["l"] += sign * l; side["t"] += sign * t; side["u"] += sign * u
+                side["est"] += est
+    return out
 
 # ─────────────────────────────────────────────── დამხმარეები
 
@@ -3737,6 +3767,9 @@ def view_stock(q):
     rows = list(c.execute("SELECT * FROM entries ORDER BY edate,id"))
     stock = wh_balances(c, wh)
     tot = round(sum(stock.values()), 3)
+    conf = cfg(c)
+    split = wh_split(rows, wh, conf)
+    sum_l = sum(x["l"] for x in split.values()); sum_t = sum(x["t"] for x in split.values())
 
     detail = {}
     for r in rows:
@@ -3757,17 +3790,23 @@ def view_stock(q):
         d = detail.get(name, {"in": 0, "out": 0, "n": 0, "last": ""})
         w = abs(v) / mx * 100
         col = "var(--in)" if v >= 0 else "var(--warn)"
-        tr += f"""<tr><td><b>{e(name)}</b><div class="note">ბოლო ოპერაცია {geo_date(d['last'])}</div></td>
+        sp = split[name]
+        extra = ""
+        if sp["est"] >= 0.005:
+            extra += f'<div class="note">ტიპებად სავარაუდოდ გაიყო: {num(sp["est"])} ტ</div>'
+        if abs(sp["u"]) >= 0.005:
+            extra += f'<div class="note">ტიპი უცნობია: {num(sp["u"])} ტ</div>'
+        tr += f"""<tr><td><b>{e(name)}</b><div class="note">ბოლო ოპერაცია {geo_date(d['last'])}</div>{extra}</td>
 <td class="r mono">{num(d['in'])}</td><td class="r mono">{num(d['out'])}</td>
 <td class="r mono" style="color:{col}"><b>{num(v)}</b></td>
-<td style="width:220px"><div class="bars-track" style="background:#EDEFEA;height:9px;border-radius:2px">
+<td class="r mono">{num(sp['l'])}</td><td class="r mono">{num(sp['t'])}</td>
+<td style="width:110px"><div class="bars-track" style="background:#EDEFEA;height:9px;border-radius:2px">
   <div style="background:{col};width:{w:.1f}%;height:9px;border-radius:2px"></div></div></td>
 <td class="r mono">{pcs(d['n'])}</td>
 <td class="r" style="white-space:nowrap"><a class="btn gh sm" href="/jurnali?loc={urllib.parse.quote(name)}">ჟურნალი</a>
 <a class="btn gh sm" href="/kontragentebi/{wh_id.get(name, 0)}">რედაქტ.</a></td></tr>"""
 
     # წლიური მოძრაობა
-    conf = cfg(c)
     kgs = {}          # თარიღი → (მსუბუქი კგ, სატვირთო კგ)
     years = {}
     for r in rows:
@@ -3792,8 +3831,11 @@ def view_stock(q):
 <td class="r mono" style="color:var(--direct)">{num(d['direct'])}</td>
 <td class="r mono"><b>{num(run)}</b></td></tr>"""
     c.close()
+    est_note = (" სადაც ჩანაწერს ცალობა არ აქვს, წონა საწყობის იმდროინდელი შემადგენლობის პროპორციით იყოფა."
+                if any(x["est"] >= 0.005 for x in split.values()) else "")
     unk = [(y, years[y]["ut"]) for y in sorted(years) if abs(years[y]["ut"]) >= 0.005]
-    ynote = ("მსუბუქის და სატვირთოს ტონა ჩანაწერის წონიდანაა; თუ ერთ ჩანაწერში ორივეა, წონა იყოფა "
+    ynote = ("ცალობა და ტონა ამ ცხრილში ბრუნვაა (შემოსული, გასული, პირდაპირი და შიდა ერთად) და არა ნაშთი. "
+             "მსუბუქის და სატვირთოს ტონა ჩანაწერის წონიდანაა; თუ ერთ ჩანაწერში ორივეა, წონა იყოფა "
              "ერთი საბურავის წონის კოეფიციენტების პროპორციით.")
     if unk:
         ynote += (" ცალობა არ არის მითითებული, ამიტომ არცერთ სვეტში არ შედის: "
@@ -3801,15 +3843,18 @@ def view_stock(q):
 
     body = f"""<div class="hero" style="padding:18px 24px">
   <div><div class="lbl">ჯამური ნაშთი</div><div class="big">{num(tot)}<i>ტონა</i></div></div>
+  <div class="col"><div class="lbl">აქედან მსუბუქი</div><div class="v">{num(sum_l)} ტ</div></div>
+  <div class="col"><div class="lbl">აქედან სატვირთო</div><div class="v">{num(sum_t)} ტ</div></div>
   <div class="col"><div class="lbl">აქტიური საწყობი</div>
     <div class="v">{len([v for v in stock.values() if abs(v) > 0.001])} / {len(stock)}</div></div>
 </div>
 
 <div class="card" style="margin-bottom:14px"><div class="hd"><h2>ნაშთი საწყობების მიხედვით</h2>
   <a class="btn sm" style="margin-left:auto" href="/kontragentebi/new?kind=warehouse&amp;back=/nashti">+ ახალი საწყობი</a></div>
-<table><thead><tr><th>საწყობი</th><th class="r">შემოსული, ტ</th><th class="r">გასული, ტ</th>
-<th class="r">ნაშთი, ტ</th><th></th><th class="r">ოპერაცია</th><th></th></tr></thead>
+<div class="wrap"><table><thead><tr><th>საწყობი</th><th class="r">შემოსული, ტ</th><th class="r">გასული, ტ</th>
+<th class="r">ნაშთი, ტ</th><th class="r">მსუბუქი, ტ</th><th class="r">სატვირთო, ტ</th><th></th><th class="r">ოპერაცია</th><th></th></tr></thead>
 <tbody>{tr}</tbody></table></div>
+<div class="note" style="padding:10px 16px">ნაშთი = შემოსული − გასული; მსუბუქი და სატვირთო ამ ნაშთის ნაწილებია.{est_note}</div></div>
 
 <div class="card"><div class="hd"><h2>მოძრაობა წლების მიხედვით</h2></div>
 <div class="wrap"><table><thead><tr><th>წელი</th><th class="r">ჩანაწერი</th><th class="r">მსუბ., ცალი</th>
