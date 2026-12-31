@@ -1735,6 +1735,15 @@ def wh_split(rows, wh, conf):
             if side is not None:
                 side["l"] += sign * l; side["t"] += sign * t; side["u"] += sign * u
                 side["est"] += est
+    # ერთი ტიპი ნაშთში უარყოფითი ვერ იქნება (გატანისას ტიპი სხვანაირად ჩაიწერა) —
+    # ნაკლები მეორე ტიპს აკლდება, ჯამი არ იცვლება
+    for x in out.values():
+        if x["l"] + x["t"] < -0.05:      # ნაშთი თავად არის უარყოფითი
+            continue
+        for a, b in (("l", "t"), ("t", "l")):
+            if x[a] < 0:
+                x["est"] -= x[a]
+                x[b] = max(x[b] + x[a], 0.0); x[a] = 0.0
     return out
 
 # ─────────────────────────────────────────────── დამხმარეები
@@ -3852,7 +3861,7 @@ def view_stock(q):
 
 <div class="card" style="margin-bottom:14px"><div class="hd"><h2>ნაშთი საწყობების მიხედვით</h2>
   <a class="btn sm" style="margin-left:auto" href="/kontragentebi/new?kind=warehouse&amp;back=/nashti">+ ახალი საწყობი</a></div>
-<div class="wrap"><table><thead><tr><th>საწყობი</th><th class="r">შემოსული, ტ</th><th class="r">გასული, ტ</th>
+<div class="wrap" style="max-height:none"><table><thead><tr><th>საწყობი</th><th class="r">შემოსული, ტ</th><th class="r">გასული, ტ</th>
 <th class="r">ნაშთი, ტ</th><th class="r">მსუბუქი, ტ</th><th class="r">სატვირთო, ტ</th><th></th><th class="r">ოპერაცია</th><th></th></tr></thead>
 <tbody>{tr}</tbody></table></div>
 <div class="note" style="padding:10px 16px">ნაშთი = შემოსული − გასული; მსუბუქი და სატვირთო ამ ნაშთის ნაწილებია.{est_note}</div></div>
