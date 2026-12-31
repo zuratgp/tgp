@@ -1652,6 +1652,24 @@ def split_tons(light, truck, tons, kg):
     return lt, tons - lt, 0.0
 
 
+def tyre_split_card(rows, conf):
+    """ჯამური ბარათი: მსუბუქი / სატვირთო — ცალი და ტონა"""
+    kgs, l, t, lt, tt, ut = {}, 0, 0, 0.0, 0.0, 0.0
+    for r in rows:
+        d = r["edate"]
+        if d not in kgs:
+            kgs[d] = tyre_kg(conf, d)
+        a, b, u = split_tons(r["light"], r["truck"], r["tons"], kgs[d])
+        l += r["light"] or 0; t += r["truck"] or 0
+        lt += a; tt += b; ut += u
+    unk = (f'<div class="note" style="margin-top:4px">ცალობის გარეშე ჩაწერილი: {num(ut)} ტ</div>'
+           if abs(ut) >= 0.005 else "")
+    return (f'<div class="card"><div class="bd stat"><div class="v">{pcs(l)} / {pcs(t)}</div>'
+            f'<div class="l">მსუბუქი / სატვირთო, ცალი</div>'
+            f'<div class="v" style="font-size:20px;margin-top:10px">{num(lt)} / {num(tt)}</div>'
+            f'<div class="l">მსუბუქი / სატვირთო, ტონა</div>{unk}</div></div>')
+
+
 def kg_hint(conf):
     """კოეფიციენტების მოკლე აღწერა ფორმებისთვის"""
     parts = [f"მსუბუქი {conf['light_kg']:g} კგ · სატვირთო {conf['truck_kg']:g} კგ"
@@ -2557,13 +2575,13 @@ def view_journal(q, flash=""):
     pg = min(pg, pages)
     chunk = rows[(pg - 1) * per: pg * per]
 
-    s_in = s_out = s_dir = 0.0; s_l = s_t = 0
+    s_in = s_out = s_dir = 0.0
     for r in rows:
         k = kind_of(r["debit"], r["credit"], wh)
         if k == "in": s_in += r["tons"]
         elif k == "out": s_out += r["tons"]
         elif k == "direct": s_dir += r["tons"]
-        s_l += r["light"]; s_t += r["truck"]
+    split_card = tyre_split_card(rows, cfg(c))
 
     tr = "".join(row_html(r, wh, running.get(r["id"])) for r in chunk) or \
         '<tr><td colspan="10" style="padding:30px;text-align:center" class="dim">ფილტრს ჩანაწერი არ შეესაბამება. შეცვალეთ პერიოდი ან გაასუფთავეთ ფილტრი.</td></tr>'
@@ -2632,8 +2650,7 @@ def view_journal(q, flash=""):
     <div class="l">საწყობიდან გატანა, ტ</div></div></div>
   <div class="card"><div class="bd stat"><div class="v" style="color:var(--direct)">{num(s_dir)}</div>
     <div class="l">პირდაპირი გადაცემა, ტ</div></div></div>
-  <div class="card"><div class="bd stat"><div class="v">{pcs(s_l)} / {pcs(s_t)}</div>
-    <div class="l">მსუბუქი / სატვირთო, ცალი</div></div></div>
+  {split_card}
 </div>
 
 <div class="card"><div class="wrap"><table><thead><tr>
@@ -12430,7 +12447,7 @@ def view_reports(q):
   <div class="card"><div class="bd stat"><div class="v">{num(T['tons'])}</div><div class="l">სულ ბრუნვა, ტ</div></div></div>
   <div class="card"><div class="bd stat"><div class="v" style="color:var(--in)">{num(T['in'])}</div><div class="l">საწყობში მიღება, ტ</div></div></div>
   <div class="card"><div class="bd stat"><div class="v" style="color:var(--out)">{num(T['out'])}</div><div class="l">საწყობიდან გატანა, ტ</div></div></div>
-  <div class="card"><div class="bd stat"><div class="v">{pcs(T['l'])} / {pcs(T['t'])}</div><div class="l">მსუბუქი / სატვირთო, ცალი</div></div></div>
+  {tyre_split_card(rows, cfg())}
 </div>
 
 <div class="card"><div class="wrap"><table><thead><tr><th>{hdr}</th><th class="r">ჩანაწერი</th>
